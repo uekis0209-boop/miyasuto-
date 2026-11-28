@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>MIYA STRIKE β</title>
+<title>MIYA STRIKE</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#16181d">
 <meta name="mobile-web-app-capable" content="yes">
@@ -386,7 +386,7 @@ html,body{font-family:var(--ff-sans);background:var(--sumi)}
 .hm-logo b i{font-style:normal;color:var(--kogane);font-family:var(--ff-serif);font-weight:900;margin-left:3px}
 .hm-logo small{display:block;white-space:nowrap;font:700 10.5px var(--ff-serif);color:var(--oya);letter-spacing:.12em;margin-top:4px;text-shadow:0 1px 4px #000}
 .hm-best{margin-left:auto;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 10px;border:1px solid rgba(199,164,92,.6);background:rgba(22,21,28,.78);clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);color:var(--kogane)}
-.hm-best svg{width:16px;height:16px}.hm-best span{font:700 11px var(--ff-num);letter-spacing:.1em}.hm-best b{font:700 19px/1 var(--ff-num);color:var(--kinari);letter-spacing:.02em}
+.hm-best svg{width:16px;height:16px}@media(max-width:400px){.hm-best span{display:none}.hm-best{padding:0 10px 0 8px}}.hm-best span{font:700 11px var(--ff-num);letter-spacing:.1em}.hm-best b{font:700 19px/1 var(--ff-num);color:var(--kinari);letter-spacing:.02em}
 .hm .hmu{position:static;width:44px;height:44px;border-radius:6px;border:1px solid var(--line);background:var(--lacquer);color:var(--kinari)}
 /* 左のひし形メニュー */
 .hm-side{position:absolute;left:10px;top:calc(var(--sa-t) + 74px);display:flex;flex-direction:column;gap:6px;z-index:3}
@@ -720,7 +720,11 @@ function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devic
 let city=[];
 function buildCity(){city=[];let s=7;const rnd=()=>(s=(s*9301+49297)%233280)/233280;for(let i=0;i<Math.round(W*H/9000);i++)city.push({x:rnd()*W,y:rnd()*H,w:10+rnd()*40,h:10+rnd()*40,a:.03+rnd()*.05});}
 const ro=new ResizeObserver(resize);ro.observe(cv);
-const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){saveWarn()}}};
+let swT=0;function saveWarn(){try{const n=Date.now();if(n-swT<20000)return;swT=n;let t=document.getElementById('savw');if(!t){t=document.createElement('div');t.id='savw';t.className='sndt';t.style.cssText='top:160px;background:#B83C32;white-space:normal;width:min(320px,86vw);text-align:center;line-height:1.5';document.body.appendChild(t)}t.textContent='セーブできなかった。ブラウザの保存領域がいっぱいか、プライベートモードの可能性がある';t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),4500)}catch(e){}}
+try{localStorage.setItem('rb__t','1');localStorage.removeItem('rb__t')}catch(e){setTimeout(saveWarn,1500)}
+/* 正規版：β版のセーブを1回だけ消す（音の設定は残す） */
+try{if(!localStorage.getItem('rb_seiki')){const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('rb_')===0&&k!=='rb_snd'&&k!=='rb_mute')ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));localStorage.setItem('rb_seiki','1')}}catch(e){}
 
 /* ---------- 武器 ---------- */
 const WD={
@@ -741,13 +745,37 @@ const WD={
 };
 const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 let merit=store.get('rb_merit',0),hono=store.get('rb_hono',{});
-const BETA_ALL=true; /* β版：全キャラ・全武器を最初から使える。本番ではfalseに戻す */
+const BETA_ALL=false; /* 正規版 */
 const LOCKW={spear:100,homing:150,grenade:200,note:120};
 const GW={taiko:{r:3},hamaya:{r:3},oyaishi:{r:3},gyozaken:{r:2},kanpyo:{r:2},mizudeppo:{r:2}};
 let gacha=store.get('rb_gacha',{own:{},pity:0,n:0});if(!gacha||typeof gacha!=='object')gacha={own:{},pity:0,n:0};if(!gacha.own)gacha.own={};gacha.pity=+gacha.pity||0;gacha.n=+gacha.n||0;
 let saisen=store.get('rb_saisen',0);
-if(BETA_ALL&&!store.get('rb_ssb2',0)){saisen+=100000;store.set('rb_saisen',saisen);store.set('rb_ssb',1);store.set('rb_ssb2',1)} /* β版：ガチャのテスト用に賽銭10万を1回だけ付与 */
-const wBase=k=>GW[k]?0:(BETA_ALL||!LOCKW[k]||!!hono['w_'+k])?1:0;
+/* 正規版：はじめに賽銭3,000。1日1回、ログインボーナスで900 */
+let tMax=+store.get('rb_tmax',0)||0;const clockBack=()=>Date.now()<tMax-600000;function tTouch(){const n=Date.now();if(n>tMax){tMax=n;store.set('rb_tmax',tMax)}}
+const SAI_FIRST=3000,SAI_DAILY=900;const saiMsg=[];
+if(!store.get('rb_sai0',0)){saisen+=SAI_FIRST;store.set('rb_sai0',1);saiMsg.push('はじめての賽銭 +'+SAI_FIRST.toLocaleString())}
+const jstKey=t=>{const d=new Date(t+9*3600000);return d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate()};
+async function srvNow(){try{const r=await fetch('manifest.webmanifest?t='+Date.now(),{method:'HEAD',cache:'no-store'});const d=r.headers.get('date'),t=d?Date.parse(d):NaN;return isFinite(t)?t:null}catch(e){return null}}
+let saiBusy=false;
+async function saiDaily(){if(saiBusy)return 'busy';saiBusy=true;try{
+  if(clockBack())return 'back';const sv=await srvNow();if(sv==null)return 'off';
+  if(Date.now()>sv+600000)return 'ahead';
+  const k=jstKey(sv);if(store.get('rb_saiday','')===k)return 'done';
+  store.set('rb_saiday',k);saisen+=SAI_DAILY;store.set('rb_saisen',saisen);if(sv>tMax){tMax=sv;store.set('rb_tmax',tMax)}return 'ok'}finally{saiBusy=false}}
+function saiHome(){const e=document.getElementById('hmsai');if(e)e.textContent=saisen.toLocaleString();const l=document.getElementById('hmlb');if(l)l.textContent=saiStat()}
+function saiStat(){return store.get('rb_saiday','')===jstKey(Date.now())?'ログインボーナス 受取済み（次は0時）':navigator.onLine===false?'ログインボーナス 通信できるときに受け取れる':'ログインボーナス 未受取'}
+async function saiCheck(pre,quiet){const r=await saiDaily(),ms=(pre||[]).slice();
+  if(r==='ok')ms.push('ログインボーナス 賽銭 +'+SAI_DAILY);
+  else if(!quiet&&r==='back')ms.push('端末の時刻が戻っているため、ログインボーナスを受け取れない');
+  else if(!quiet&&r==='ahead')ms.push('端末の時刻がずれているため、ログインボーナスを受け取れない');
+  else if(!quiet&&r==='off'&&store.get('rb_saiday','')!==jstKey(Date.now()))ms.push('ログインボーナスは、通信できるときに受け取れる');
+  saiToast(ms);saiHome()}
+/* 時刻の基準（rb_tmax）は、サーバーで確かめた時刻とデイリーの挑戦時だけ記録する（端末の時刻が進んでいても基準を汚さない） */
+store.set('rb_saisen',saisen);
+function saiToast(ms){try{if(!ms||!ms.length)return;let t=document.getElementById('sait');if(!t){t=document.createElement('div');t.id='sait';t.className='sndt awk';t.style.top='112px';t.style.textAlign='center';t.style.whiteSpace='nowrap';t.style.borderRadius='14px';t.style.lineHeight='1.6';document.body.appendChild(t)}t.innerHTML=ms.map(x=>String(x).replace(/[&<>]/g,'')).join('<br>');t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3200)}catch(e){}}
+setTimeout(()=>saiCheck(saiMsg),1200);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')saiCheck([],true)});window.addEventListener('online',()=>{saiCheck([],true);if(typeof FB_CFG!=='undefined'&&FB_CFG&&rkName&&rkPend())rkFlush().catch(()=>{})});
+const wBase=k=>GW[k]?0:1; /* 正規版：★1の武器は最初から持っている */
 const wCopies=k=>wBase(k)+(gacha.own[k]||0),wTotsu=k=>Math.max(0,Math.min(5,wCopies(k)-1)),wR=k=>GW[k]?GW[k].r:1;
 const gLv=k=>wCopies(k),gMul=k=>1+wTotsu(k)*.1;
 const wOpen=k=>wCopies(k)>0;
@@ -841,18 +869,29 @@ const CHARS={
   hayate:{n:'鳴神 颯',r:'剣士',c:'#3fd0c9',d:'移動速度+20%・ダッシュ再使用-40%・攻撃力+10%',ad:'敵に斬り込んで薙ぎ払う',ak:'blade'},
   homura:{n:'御灯 ほむら',r:'巫女',c:'#ff7a3d',d:'LRTゲージ+80%・爆発の範囲と威力+30%・最大アーマー80',ad:'火の玉を投げて爆発させる',ak:'bomber'},
   tesshin:{n:'石動 鉄心',r:'守り手',c:'#8be29a',d:'最大アーマー150・受けるダメージ-25%・被弾時に反撃波',ad:'敵を引きつけ、弾を防ぐ',ak:'guard'},
-  ritsu:{n:'音羽 律',r:'楽士',c:'#c792ff',d:'2.5秒ごとに周りへ音波（範囲大・ノックバック強）・コンボが切れにくい・最大アーマー90',ad:'リズムに合わせて音波を放ち、敵を押し返す',ak:'jazz'},
+  ritsu:{n:'音羽 律',r:'楽士',c:'#c792ff',d:'2.1秒ごとに周りへ音波（範囲大・ノックバック強）・コンボが切れにくい・最大アーマー100',ad:'リズムに合わせて音波を放ち、敵を押し返す',ak:'jazz'},
   mio:{n:'弓削 澪',r:'弓手',c:'#9fe7ff',d:'会心率+20%・会心ダメージ3倍・攻撃間隔-10%',ad:'遠くから貫通する矢で援護',ak:'sniper'}
 };
 const IMG=k=>`img/${k}.webp`;
 {const r=CHARS.ritsu;delete CHARS.ritsu;CHARS.ritsu=r}
-CHARS.kokona={n:'犬飼 ここな',r:'飼育員',c:'#ffcc33',d:'もみじが近くの敵へ飛びかかる・撃破でたまに回復・最大アーマー110',ad:'もみじを放って、敵に飛びかからせる',ak:'keeper'};
-CHARS.hiyori={n:'桜庭 ひより',r:'花守',c:'#ff8fc8',d:'3.2秒ごとに番傘を回して花吹雪（周りの敵弾を消し、敵に小ダメージ）・最大アーマー100',ad:'番傘を回して花吹雪を起こし、敵弾を散らす',ak:'hana'};
-CHARS.mitsuki={n:'一条 みつき',r:'星結び',c:'#7f8cff',d:'2秒ごとに足もとへ星を置く（最大3つ）・星どうしを結ぶ稲妻の線にふれた敵にダメージ・3つそろうと三ツ星が弾ける・最大アーマー100',ad:'星を結んで稲妻の陣を張る',ak:'star'};
-CHARS.hijiri={n:'峰岸 聖',r:'聖鐘',c:'#e8c872',d:'3秒ごとに双塔の鐘を鳴らし、近くの敵2体に光の柱を落とす・3回に1回アーマーを5%回復・最大アーマー110',ad:'鐘を鳴らして光の柱を落とし、ときどき回復',ak:'bell'};
+CHARS.kokona={n:'犬飼 ここな',r:'飼育員',c:'#ffcc33',d:'もみじが近くの敵へ1.1秒ごとに飛びかかる・撃破でたまに回復・最大アーマー120',ad:'もみじを放って、敵に飛びかからせる',ak:'keeper'};
+CHARS.hiyori={n:'桜庭 ひより',r:'花守',c:'#ff8fc8',d:'2.7秒ごとに番傘を回して花吹雪（周りの敵弾を消し、敵にダメージ）・最大アーマー110',ad:'番傘を回して花吹雪を起こし、敵弾を散らす',ak:'hana'};
+CHARS.mitsuki={n:'一条 みつき',r:'星結び',c:'#7f8cff',d:'1.7秒ごとに足もとへ星を置く（最大3つ）・星どうしを結ぶ稲妻の線にふれた敵にダメージ・3つそろうと三ツ星が弾ける・最大アーマー110',ad:'星を結んで稲妻の陣を張る',ak:'star'};
+CHARS.hijiri={n:'峰岸 聖',r:'聖鐘',c:'#e8c872',d:'2.6秒ごとに双塔の鐘を鳴らし、近くの敵2体に光の柱を落とす・3回に1回アーマーを5%回復・最大アーマー120',ad:'鐘を鳴らして光の柱を落とし、ときどき回復',ak:'bell'};
 CHARS.souma={n:'星宮 蒼真',r:'重力使い',c:'#5b7cff',d:'6秒ごとに画面全体へ全方位放電・重力波を全方位に連射・浮遊する大谷石6個が周りを回る・5秒ごとに周りの敵を引き寄せて圧壊・近くの敵弾を減速・最大アーマー120・移動+10%',ad:'重力波を全方位に放ち、敵をまとめて押しつぶす',ak:'grav'};
-const CLOCK={ritsu:500,kokona:400,hiyori:450,mitsuki:500,hijiri:550,souma:800};
-const cOpen=k=>BETA_ALL||!CLOCK[k]||!!(store.get('rb_hono',{})['c_'+k]);
+const CLOCK={ritsu:500,kokona:400,hiyori:450}; /* 奉納で解放 */
+const CSP={mitsuki:'オリオン通り突破',hijiri:'お宝を入手',souma:'？？？'};
+let cun=store.get('rb_cun',{});if(!cun||typeof cun!=='object')cun={};
+{const sh=store.get('rb_shuin',{})||{},tk=store.get('rb_takara',{})||{};let ch=0;
+ if(sh.orion&&!cun.mitsuki){cun.mitsuki=sh.orion;ch=1}
+ if(Object.keys(tk).length&&!cun.hijiri){cun.hijiri=tk[Object.keys(tk)[0]]||1;ch=1}
+ if(ch)store.set('rb_cun',cun)}
+const cOpen=k=>CLOCK[k]?!!(store.get('rb_hono',{})['c_'+k]):CSP[k]?!!cun[k]:true;
+const cHide=k=>k==='souma'&&!cun.souma;
+const _z=[atob('b3lhMg=='),atob('b3lhaXNoaQ=='),atob('c291bWE=')],_r=[1,5].map(x=>x/100);
+function _q7(a){if(a===_z[0]&&!cun[_z[2]]&&Math.random()<_r[(load||[]).indexOf(_z[1])>=0?1:0])cUnlock(_z[2])}
+function cUnlock(k){if(cun[k]||!CHARS[k])return;const d=new Date();cun[k]=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;store.set('rb_cun',cun);
+  try{if(typeof S!=='undefined'&&S&&S.tx){S.tx.push({x:W/2,y:H*.3,s:(k==='souma'?'隠し宮守「':'新たな宮守「')+CHARS[k].n+'」が仲間になった！',l:3.4,c:CHARS[k].c});sfx('dodge');S.newCh=CHARS[k].n}}catch(e){}}
 let charK=store.get('rb_char','hayate');if(!CHARS[charK]||!cOpen(charK))charK='hayate';
 let allyK=store.get('rb_ally2','mio');if(allyK!=='none'&&(!CHARS[allyK]||!cOpen(allyK)))allyK='none';
 if(allyK===charK)allyK=Object.keys(CHARS).find(k=>k!==charK);
@@ -1057,24 +1096,24 @@ function newGame(){
    if(charK==='homura'){M.gauge+=.8;M.blast+=.3;p.max=p.hp=80}
    if(charK==='tesshin'){p.max=p.hp=150;M.armor=.75;M.thorns=1}
    if(charK==='mio'){M.crit+=.2;M.critx=3;M.rate*=.9}
-   if(charK==='ritsu'){M.combo+=1;p.max=p.hp=90;S.sonT=1}
-   if(charK==='kokona'){p.max=p.hp=110;S.momT=1}
-   if(charK==='hiyori'){p.max=p.hp=100;S.hanaT=1}
-   if(charK==='hijiri'){p.max=p.hp=110;S.bellP={t:1}}
-   if(charK==='mitsuki'){p.max=p.hp=100;S.starP={id:'p',l:[],t:.6}}
+   if(charK==='ritsu'){M.combo+=1;p.max=p.hp=100;S.sonT=1}
+   if(charK==='kokona'){p.max=p.hp=120;S.momT=1}
+   if(charK==='hiyori'){p.max=p.hp=110;S.hanaT=1}
+   if(charK==='hijiri'){p.max=p.hp=120;S.bellP={t:1}}
+   if(charK==='mitsuki'){p.max=p.hp=110;S.starP={id:'p',l:[],t:.6}}
    if(charK==='souma'){p.max=p.hp=120;M.speed+=.1;S.grav={wT:.8,cT:3,pull:0,rA:0}}}
   $('pimg').src=IMG(charK);$('pimg').style.borderColor=CHARS[charK].c;
   {const h=hono.armor||0;if(h){S.p.max=Math.round(S.p.max*(1+h*.05));S.p.hp=S.p.max}S.gauge=Math.min(100,(hono.gauge||0)*15)}
   {const L=lvOf(charK);if(L){const a=lvBonus(L);S.m.dmg+=a;S.p.max=Math.round(S.p.max*(1+a));S.p.hp=S.p.max;if(L>=10){S.m.speed*=1.08;S.m.gauge*=1.15;S.awk=1;if(KART[charK]){S.shin=charK;S.m.dmg+=.15;S.p.max=Math.round(S.p.max*1.1);S.p.hp=S.p.max;if(charK==='hayate')S.m.speed*=1.1;if(charK==='mio'){S.m.crit+=.1;S.m.critx+=.5;S.moonT=2}}}}}
-  S.tkN=tkApply(S.m,S.p);
-  {const st=stCur();if(st){S.w0=st*5;S.wave=S.w0;S.stage=st;S.tut=null}
+  S.tkN=tkApply(S.m,S.p);S.daily=dailyRun;dailyRun=null;if(S.daily)S.tut=null;S.rkwar=rkWarRun;rkWarRun=false;if(S.rkwar){S.tut=null;S.tx.push({x:W/2,y:H*.3,s:'ランキング戦',l:2,c:'#ffd76a'})}
+  {const st=(S.daily||S.rkwar)?0:stCur();if(st){S.w0=st*5;S.wave=S.w0;S.stage=st;S.tut=null}
    weapon=load[0];renderSlots();
    if(st){const n=autoUp(stAuto(st));S.autoN=n}
-   S.picks=(hono.pick||0)+(st?stPick(st):0);if(S.picks)choose();else nextWave()}
+   S.picks=S.daily?S.daily.picks:(hono.pick||0)+(st?stPick(st):0);if(S.picks)choose();else nextWave()}
 }
 function nextWave(){
   S.wave++;S.clearT=-1;S.ev=null;
-  {const ns=stageOf(S.wave);if(ns!==S.stage){S.bgPrev=S.stage;S.stage=ns;S.bgT=0}}
+  {const ns=S.daily?S.daily.st:stageOf(S.wave);if(ns!==S.stage){S.bgPrev=S.stage;S.stage=ns;S.bgT=0}}
   gimWave();
   if(S.wave%5===0){S.toSpawn=0;S.maxRifts=2;S.bossT=2;banner('警報発令',true,'大妖 出現');sfx('warn')}
   else{S.toSpawn=Math.min(130,6+S.wave*5);S.maxRifts=Math.min(1+Math.floor(S.wave/2),7);
@@ -1084,7 +1123,7 @@ function nextWave(){
   $('wv').textContent='WAVE '+S.wave+(S.ev?' ・'+EVENTS[S.ev]:'');
 }
 function banner(t,w,sub){const b=$('bn');b.textContent=t;if(sub){const s=document.createElement('div');s.className='sub';s.textContent=sub;b.appendChild(s)}b.classList.toggle('warn',!!w);b.classList.remove('go');void b.offsetWidth;b.classList.add('go');}
-function pickType(){const w=S.wave,r=Math.random();if(S.ev==='swarm')return r<.6?'hound':r<.8?'gyoza':'drone';if(w>=10&&Math.random()<.04)return'mitsuboshi';if(w>=8&&Math.random()<.05)return'shutter';if(w>=6&&Math.random()<.05)return'uminashi';if(w>=12&&Math.random()<.025)return'domeki';if(w>=10&&Math.random()<.05)return'horimogu';if(w>=9&&Math.random()<.05)return'kabuto';if(w>=8&&Math.random()<.05)return'lemon';if(w>=7&&Math.random()<.05)return'mikoshi';if(w>=7&&Math.random()<.05)return'yugao';if(w>=6&&Math.random()<.05)return'hanabi';if(w>=4&&Math.random()<.06)return'ichigo';if(w>=8&&Math.random()<.035)return'bike';if(w>=9&&Math.random()<.07)return'yakisoba';if(w>=7&&Math.random()<.07)return'musha';if(w>=4&&Math.random()<.08)return'takenoko';if(w>=6&&Math.random()<.09)return'shaker';if(w>=5&&Math.random()<.09)return'rappa';if(w>=3&&Math.random()<.1)return'rinne';if(w>=2&&Math.random()<.16)return'gyoza';if(w>=3&&r<Math.min(.08+w*.02,.25))return'tank';if(w>=4&&r<.4)return'gunner';if(w>=2&&r<.6)return'hound';return'drone';}
+function pickType(){if(S.daily)return S.daily.set[Math.floor(Math.random()*S.daily.set.length)];const w=S.wave,r=Math.random();if(S.ev==='swarm')return r<.6?'hound':r<.8?'gyoza':'drone';if(w>=10&&Math.random()<.04)return'mitsuboshi';if(w>=8&&Math.random()<.05)return'shutter';if(w>=6&&Math.random()<.05)return'uminashi';if(w>=12&&Math.random()<.025)return'domeki';if(w>=10&&Math.random()<.05)return'horimogu';if(w>=9&&Math.random()<.05)return'kabuto';if(w>=8&&Math.random()<.05)return'lemon';if(w>=7&&Math.random()<.05)return'mikoshi';if(w>=7&&Math.random()<.05)return'yugao';if(w>=6&&Math.random()<.05)return'hanabi';if(w>=4&&Math.random()<.06)return'ichigo';if(w>=8&&Math.random()<.035)return'bike';if(w>=9&&Math.random()<.07)return'yakisoba';if(w>=7&&Math.random()<.07)return'musha';if(w>=4&&Math.random()<.08)return'takenoko';if(w>=6&&Math.random()<.09)return'shaker';if(w>=5&&Math.random()<.09)return'rappa';if(w>=3&&Math.random()<.1)return'rinne';if(w>=2&&Math.random()<.16)return'gyoza';if(w>=3&&r<Math.min(.08+w*.02,.25))return'tank';if(w>=4&&r<.4)return'gunner';if(w>=2&&r<.6)return'hound';return'drone';}
 function openRift(){
   let x,y,n=0;do{x=40+Math.random()*(W-80);y=110+Math.random()*(H-230);n++}while(Math.hypot(x-S.p.x,y-S.p.y)<180&&n<20);
   S.rifts.push({x,y,t:0,life:4.5,next:.6});
@@ -1125,7 +1164,7 @@ function hanabiBoom(e){const R0=90,p=S.p;S.fx.push({k:'ring',x:e.x,y:e.y,r:14,t:
   for(const q of S.en){if(q===e||q.dead||q.hid||q.k==='pillar')continue;if(Math.hypot(q.x-e.x,q.y-e.y)<R0+q.r)hit(q,q.k==='boss'?q.max*.03:q.max*.6,Math.atan2(q.y-e.y,q.x-e.x),40,true)}}
 function kill(e){
   if(e.k==='pillar'){e.dead=true;rockfall(e);return}
-  e.dead=true;if(e.k==='ichigo'){const n=S.wave>=15?12:8,o=Math.random()*6.28;for(let i=0;i<n;i++){const b=o+i/n*6.28;S.eb.push({x:e.x,y:e.y,vx:Math.cos(b)*170,vy:Math.sin(b)*170,l:1.6,r:4,c:'#ffd84d',dm:7*(1+(S.wave-1)*.05)})}}if(e.k==='hanabi'&&!e.boomed){e.boomed=1;hanabiBoom(e)}S.combo++;if(charK==='kokona'&&e.k!=='boss'&&Math.random()<.08&&S.p.hp<S.p.max){S.p.hp=Math.min(S.p.max,S.p.hp+3);S.tx.push({x:S.p.x,y:S.p.y-30,s:'+3',l:.8,c:'#8be29a'})}{const kk=e.k==='boss'?'b'+e.bi:e.k;S.kc[kk]=(S.kc[kk]||0)+1;S.rk[kk]=(S.rk[kk]||0)+1}tkRoll(e);S.comboT=2.4+S.m.combo*1.2;if(S.combo>S.cmax)S.cmax=S.combo;if(S.tut&&S.tut.s===1)S.tut.k++;
+  e.dead=true;if(e.k==='ichigo'){const n=S.wave>=15?12:8,o=Math.random()*6.28;for(let i=0;i<n;i++){const b=o+i/n*6.28;S.eb.push({x:e.x,y:e.y,vx:Math.cos(b)*170,vy:Math.sin(b)*170,l:1.6,r:4,c:'#ffd84d',dm:7*(1+(S.wave-1)*.05)})}}if(e.k==='hanabi'&&!e.boomed){e.boomed=1;hanabiBoom(e)}S.combo++;if(charK==='kokona'&&e.k!=='boss'&&Math.random()<.12&&S.p.hp<S.p.max){S.p.hp=Math.min(S.p.max,S.p.hp+3);S.tx.push({x:S.p.x,y:S.p.y-30,s:'+3',l:.8,c:'#8be29a'})}{const kk=e.k==='boss'?'b'+e.bi:e.k;S.kc[kk]=(S.kc[kk]||0)+1;S.rk[kk]=(S.rk[kk]||0)+1}tkRoll(e);S.comboT=2.4+S.m.combo*1.2;if(S.combo>S.cmax)S.cmax=S.combo;if(S.tut&&S.tut.s===1)S.tut.k++;
   if(S.combo===10||S.combo===25||S.combo%50===0){S.tx.push({x:S.p.x,y:S.p.y-40,s:S.combo+' COMBO!',l:1.1,c:'#ffd76a',big:2});S.gauge=Math.min(100,S.gauge+5);sfx('dodge')}
   const mult=(1+Math.min(S.combo,60)*(.1+S.m.combo*.04))*(1+S.m.reward),pts=Math.round(e.pts*mult);S.score+=pts;
   S.gauge=Math.min(100,S.gauge+e.g*S.m.gauge*(1+Math.min(S.combo,50)*.01));
@@ -1137,7 +1176,7 @@ function kill(e){
   if(e.k==='boss'){
     shards(e.x,e.y,30,'#59606d');for(let i=0;i<4;i++)parts(e.x+(Math.random()-.5)*60,e.y+(Math.random()-.5)*60,i%2?'#ff7a3d':'#ff3b47',40,420);
     S.fx.push({k:'nova',x:e.x,y:e.y,t:0,l:.9,c:'255,59,71'});S.eb=[];S.p.hp=Math.min(S.p.max,S.p.hp+40);S.picks=1;
-    S.stop=Math.max(S.stop,.3);if(!RM)S.shake=26;S.bossN++;if(S.bossN===1&&!S.hitN)S.nohit1=1;banner('大妖 討伐');sfx('bossdie');gainShuin(STAGES[S.stage].k);$('bb').hidden=true;
+    S.stop=Math.max(S.stop,.3);if(!RM)S.shake=26;S.bossN++;if(S.bossN===1&&!S.hitN)S.nohit1=1;banner('大妖 討伐');sfx('bossdie');gainShuin(STAGES[S.stage].k);_q7(STAGES[S.stage].k);$('bb').hidden=true;
   }else{
     parts(e.x,e.y,'#ff3b47',e.k==='tank'?34:14,e.k==='tank'?320:220);shards(e.x,e.y,e.k==='tank'?10:5,e.el?'#ffd76a':'#59606d');parts(e.x,e.y,'#ffffff',6,160);
     S.fx.push({k:'ring',x:e.x,y:e.y,r:e.r,t:0,l:.3,c:'255,59,71'});
@@ -1275,8 +1314,9 @@ function drawPillar(e){const k=Math.max(0,e.hp/e.max),fl=e.fl>0;ctx.save();ctx.t
   ctx.strokeStyle='#2a2c24';ctx.lineWidth=2;ctx.strokeRect(-17,-22,34,32);
   if(k<.7){ctx.strokeStyle='#1a1b16';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-6,-30);ctx.lineTo(0,-16);ctx.lineTo(-4,-6);if(k<.4){ctx.moveTo(8,-28);ctx.lineTo(4,-12);ctx.lineTo(10,2)}ctx.stroke()}
   ctx.restore()}
+const LRT_CD=20; /* 正規版：LRTのクールタイム（秒） */
 function burst(){
-  if(!S||S.gauge<100||!running)return;S.gauge=0;
+  if(!S||S.gauge<100||!running||S.lrtCd>0)return;S.gauge=0;S.lrtCd=LRT_CD;
   if(S.lrt)return;
   const p=S.p,dir=p.x<W/2?-1:1;
   S.lrt={t:0,dir,y:Math.max(140,Math.min(H-170,p.y)),hit:new Set(),car:150,n:3,rum:0};
@@ -1376,7 +1416,7 @@ function setW(w){weapon=w;document.querySelectorAll('.slot[data-w]').forEach(b=>
 function renderSlots(){
   $('slots').innerHTML=load.map(k=>`<button class="slot${k===weapon?' on':''}${S&&S.evo[k]?' evo':''}${rrC(k)}" data-w="${k}" style="--c:${WD[k].c}">${svg(WD[k].ic)}<span>${wName(k)}</span><i class="sel" style="--ec:${EL[WEL[k]].c}">${EL[WEL[k]].n}</i></button>`).join('')+
   `<span class="gap"></span><button class="slot dash" id="dsh"><span class="fill" id="df"></span>${svg('<path d="M3 12h10M7 7l-4 5 4 5M14 6l6 6-6 6"/>')}<span>ダッシュ</span></button>`+
-  `<button class="slot burst" id="bt"><span class="fill" id="bf"></span>${svg('<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M9 20l-2 2M15 20l2 2M9 1h6M12 1v3"/><circle cx="9" cy="14.5" r=".8"/><circle cx="15" cy="14.5" r=".8"/>')}<span>LRT</span></button>`;
+  `<button class="slot burst" id="bt"><span class="fill" id="bf"></span>${svg('<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M9 20l-2 2M15 20l2 2M9 1h6M12 1v3"/><circle cx="9" cy="14.5" r=".8"/><circle cx="15" cy="14.5" r=".8"/>')}<span id="btl">LRT</span></button>`;
   document.querySelectorAll('.slot[data-w]').forEach(b=>b.addEventListener('click',()=>setW(b.dataset.w)));
   $('bt').addEventListener('click',burst);$('dsh').addEventListener('pointerdown',e=>{e.preventDefault();dash()});
 }
@@ -1543,16 +1583,16 @@ function step(dt){
   if(M.regen)p.hp=Math.min(p.max,p.hp+M.regen*dt);
   p.pow-=dt;
   if(M.nova){S.novaT+=dt;if(S.novaT>=[0,6,4.5,3][M.nova]){S.novaT=0;S.fx.push({k:'ring',x:p.x,y:p.y,r:20,t:0,l:.45,c:'246,196,83',R:150});for(const e of S.en)if(Math.hypot(e.x-p.x,e.y-p.y)<165+e.r)hit(e,6+S.wave*.5,Math.atan2(e.y-p.y,e.x-p.x),40);sfx('boom',.1)}}
-  if(S.momT!=null){S.momT-=dt;if(S.momT<=0){const e=nearest(p.x,p.y,240);if(e&&e.k!=='pillar'){S.momT=1.3;momiji(p.x,p.y,e,2.5+S.wave*.3,30)}else S.momT=.3}}
+  if(S.momT!=null){S.momT-=dt;if(S.momT<=0){const e=nearest(p.x,p.y,240);if(e&&e.k!=='pillar'){S.momT=1.1;momiji(p.x,p.y,e,3.5+S.wave*.4,30)}else S.momT=.3}}
   if(S.grav)gravStep(dt);
-  if(S.starP)starStep(S.starP,p.x,p.y,dt,STAR.iv,2+S.wave*.3,4+S.wave*.5,STAR.R,false);
+  if(S.starP)starStep(S.starP,p.x,p.y,dt,1.7,2.6+S.wave*.4,5.5+S.wave*.65,STAR.R,false);
   if(S.moonT!=null){S.moonT-=dt;if(S.moonT<=0){S.moonT=4;moonArrow()}}
   if(S.moonL&&S.moonL.length){for(const q of S.moonL)q.t+=dt;S.moonL=S.moonL.filter(q=>q.t<.4)}
-  if(S.bellP)bellStep(S.bellP,p.x,p.y,dt,3,4+S.wave*.6,56,.05,false,2);
+  if(S.bellP)bellStep(S.bellP,p.x,p.y,dt,2.6,5+S.wave*.75,56,.05,false,2);
   if(S.pil&&S.pil.length){for(const q of S.pil)q.t+=dt;S.pil=S.pil.filter(q=>q.t<.55)}
-  if(S.hanaT!=null){S.hanaT-=dt;if(S.hanaT<=0){S.hanaT=3.2;hanafubuki(p.x,p.y,140,120,2+S.wave*.3,25)}}
-  if(S.sonT!=null){S.sonT-=dt;if(S.sonT<=0){S.sonT=2.5;S.fx.push({k:'ring',x:p.x,y:p.y,r:24,t:0,l:.5,c:'199,146,255',R:140});S.fx.push({k:'ring',x:p.x,y:p.y,r:12,t:0,l:.35,c:'255,215,106',R:90});
-    for(const e of S.en)if(e.k!=='pillar'&&Math.hypot(e.x-p.x,e.y-p.y)<165+e.r)hit(e,3+S.wave*.35,Math.atan2(e.y-p.y,e.x-p.x),e.k==='boss'?20:75);sfx('dodge',.2)}}
+  if(S.hanaT!=null){S.hanaT-=dt;if(S.hanaT<=0){S.hanaT=2.7;hanafubuki(p.x,p.y,140,120,3+S.wave*.4,25)}}
+  if(S.sonT!=null){S.sonT-=dt;if(S.sonT<=0){S.sonT=2.1;S.fx.push({k:'ring',x:p.x,y:p.y,r:24,t:0,l:.5,c:'199,146,255',R:140});S.fx.push({k:'ring',x:p.x,y:p.y,r:12,t:0,l:.35,c:'255,215,106',R:90});
+    for(const e of S.en)if(e.k!=='pillar'&&Math.hypot(e.x-p.x,e.y-p.y)<165+e.r)hit(e,4+S.wave*.45,Math.atan2(e.y-p.y,e.x-p.x),e.k==='boss'?20:75);sfx('dodge',.2)}}
   if(M.shield&&!p.sh){p.shT+=dt;if(p.shT>=[0,10,7,5][M.shield]){p.sh=true;p.shT=0}}
   if(M.orbit){S.orbA+=dt*3.2;for(let i=0;i<M.orbit;i++){const a=S.orbA+i/M.orbit*6.28,ox=p.x+Math.cos(a)*62,oy=p.y+Math.sin(a)*62;
     for(const e of S.en){if((e.oc||0)>S.orbA)continue;if(Math.hypot(e.x-ox,e.y-oy)<e.r+9){e.oc=S.orbA+1;hit(e,2.5,a+1.57,10);parts(ox,oy,'#f6c453',3,90)}}}}
@@ -1565,7 +1605,7 @@ function step(dt){
   p.mv=p.dashT>0?1:mm;
   if(p.dashT>0){}else{{const gs=(S.pools&&poolAt(p.x,p.y)?.7:1)*(S.seas&&S.seas.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<q.r)?.7:1)*(p.tor>0?1.15:1)*(p.bind>0?.45:1)*(sauceAt(p.x,p.y)?.65:1);p.x+=mx*240*M.speed*gs*dt;p.y+=my*240*M.speed*gs*dt}if(mm>.1)p.face=Math.atan2(my,mx)}
   p.x=Math.max(16,Math.min(W-16,p.x));p.y=Math.max(80,Math.min(H-96,p.y));
-  p.inv-=dt;p.cd-=dt;p.dashCd-=dt;
+  p.inv-=dt;p.cd-=dt;p.dashCd-=dt;if(S.lrtCd>0)S.lrtCd-=dt;
   const t=nearest(p.x,p.y,WD[weapon].rg*(weapon==='blade'||weapon==='spear'||weapon==='kanpyo'?M.range:1));if(p.cd<=0&&t&&p.dashT<=0)attack(t);
   if(S.ally)updAlly(dt);
   if(S.bossT>0){S.bossT-=dt;if(S.bossT<=0){S.bossT=-1;spawnBoss()}}
@@ -1683,7 +1723,7 @@ function step(dt){
   if(p.hp<=0)return gameOver();
   if(S.toSpawn<=0&&!S.en.some(e=>e.k!=='pillar')&&!S.rifts.length&&S.bossT<0&&(!S.tut||S.tut.s>=4)){
     if(S.clearT<0){S.clearT=1.2;for(const e of S.en)if(e.k==='pillar'){e.dead=true;shards(e.x,e.y,6,'#9aa08a')}S.en=[];if(S.wave%5)banner('CLEAR');p.hp=Math.min(p.max,p.hp+15);S.eb=[];S.hz=[]}
-    else{S.clearT-=dt;if(S.clearT<=0){flushKills();S.picks=Math.min(PICK_CAP,S.picks+1+S.bonus);S.bonus=0;choose()}}
+    else{S.clearT-=dt;if(S.clearT<=0){flushKills();if(S.daily&&S.wave>=DQ_WAVES){dqEnd(true);return}S.picks=Math.min(PICK_CAP,S.picks+1+S.bonus);S.bonus=0;choose()}}
   }
 }
 
@@ -2080,7 +2120,7 @@ function hud(){
   $('sc').textContent=S.score.toLocaleString();
   const cb=$('cb');if(S.combo>=3){$('cbn').textContent=S.combo+' COMBO ×'+(1+Math.min(S.combo,60)*(.1+S.m.combo*.04)).toFixed(1);$('cbt').style.width=Math.max(0,Math.min(1,S.comboT/(2.4+S.m.combo*1.2)))*90+'px';cb.classList.add('on');cb.classList.toggle('hot',S.combo>=25);
     if(S.combo!==hud.lc&&!RM){cb.classList.remove('pop');void cb.offsetWidth;cb.classList.add('pop')}}else cb.classList.remove('on','hot');hud.lc=S.combo;
-  $('bf').style.height=S.gauge+'%';$('bt').classList.toggle('ready',S.gauge>=100);
+  $('bf').style.height=S.gauge+'%';$('bt').classList.toggle('ready',S.gauge>=100&&!(S.lrtCd>0));{const c=S.lrtCd>0?Math.ceil(S.lrtCd):0,l=$('btl');if(l){const t=c?c+'秒':'LRT';if(l.textContent!==t)l.textContent=t}$('bt').style.opacity=c?'.6':''}
   $('df').style.height=(p.dashCd>0?p.dashCd/(.75*S.m.dashcd)*100:0)+'%';
   const b=S.en.find(e=>e.k==='boss');if(b)$('bhp').style.width=Math.max(0,b.hp/b.max*100)+'%';
 }
@@ -2134,7 +2174,8 @@ const ZB=[
 let seen=store.get('rb_seen',{}),kills=store.get('rb_kills',{});
 function flushKills(){if(!S||!S.kc)return;for(const k in S.kc)kills[k]=(kills[k]||0)+S.kc[k];S.kc={};store.set('rb_kills',kills)}
 const isSeen=id=>BETA_ALL||!!seen[id];
-function markSeen(id){if(!seen[id]){seen[id]=1;seen._new=1;store.set('rb_seen',seen)}}
+let znew=store.get('rb_znew',{});if(!znew||typeof znew!=='object')znew={};
+function markSeen(id){if(!seen[id]){seen[id]=1;seen._new=1;store.set('rb_seen',seen);const E=(typeof ZE!=='undefined'&&ZE.find(e=>e.id===id))||(typeof ZB!=='undefined'&&ZB.find(e=>e.id===id));if(E){znew[id]=1;store.set('rb_znew',znew);try{if(S&&S.tx)S.tx.push({x:W/2,y:H*.2,s:'NEW 図鑑に登録「'+E.n+'」',l:2.4,c:'#ffd76a'})}catch(e){}}}}
 function setMenu(on,hc){$('ov').classList.remove('kv','hm2');document.querySelector('.game').classList.toggle('inmenu',on);$('ov').classList.toggle('home',on);if(hc)$('ov').style.setProperty('--hc',hc)}
 const NAVI={gacha:'<path d="M6 3h12l-1 18H7z"/><path d="M9 7h6M10 11h4M12 14l-1.5 3h3L12 20"/>',takara:'<path d="M4 10h16v10H4z"/><path d="M3 10l2-5h14l2 5M12 10v10M9 14h6"/>',hono:'<path d="M3 6h18M5 10h14M8 10v11M16 10v11M4 6c2-1 14-1 16 0"/>',edit:'<path d="M4 7h10M4 17h6M18 7h2M14 17h6"/><circle cx="16" cy="7" r="2"/><circle cx="12" cy="17" r="2"/>',zukan:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/>',rank:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/>',how:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>'};
 const KV=new Image();let kvOK=false;KV.onload=()=>{kvOK=true;if(!running&&$('ov').classList.contains('home')&&document.querySelector('.hero'))$('ov').classList.add('kv')};KV.src='img/kv.webp';
@@ -2167,9 +2208,10 @@ function menu(){
     ${pts}
     <div class="hm-shade"></div>
     <div class="hm-chw"><img class="hm-ch${h.k==='souma'&&h.o!=='k'?' opq':''}${h.o==='k'?' awk':''}" id="hmch" alt="${HC.n}"></div>
-    <div class="hm-top"><div class="hm-logo"><img src="img/logo.webp" alt="宮スト MIYA STRIKE" onerror="this.parentNode.classList.add('txt')"><i class="lb">β</i><b>MIYA STRIKE<i>β</i></b><small>雷都・宇都宮の夜を、守り抜け。</small></div>
+    <div class="hm-top"><div class="hm-logo"><img src="img/logo.webp" alt="宮スト MIYA STRIKE" onerror="this.parentNode.classList.add('txt')"><b>MIYA STRIKE</b><small>雷都・宇都宮の夜を、守り抜け。</small></div>
       <div class="hm-best" aria-label="ベストスコア">${svg(NAVI.rank)}<span>BEST</span><b>${best.toLocaleString()}</b></div>
-      <button class="hmu" id="hmu" aria-label="${SNDN[sndMode]}">${sndIcon()}</button></div>
+      <button class="hmu" id="hmhow" aria-label="遊び方とデータ引き継ぎ" style="margin-left:6px;width:36px;height:36px;padding:0;flex:none">${svg(NAVI.how)}</button><button class="hmu" id="hmu" aria-label="${SNDN[sndMode]}">${sndIcon()}</button></div>
+    <div class="hm-sai" style="position:absolute;right:10px;top:calc(var(--sa-t) + 66px);z-index:3;text-align:right;pointer-events:none"><div style="display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border:1px solid rgba(199,164,92,.6);background:rgba(22,21,28,.78);border-radius:14px;color:var(--kogane);font:700 11px var(--ff-num)">賽銭<b id="hmsai" style="font:700 16px/1 var(--ff-num);color:var(--kinari)">${saisen.toLocaleString()}</b></div><div id="hmlb" style="font-size:10.5px;color:var(--oya);margin-top:3px;text-shadow:0 1px 3px #000">${saiStat()}</div></div>
     <nav class="hm-side">${dia('edit','編成')}${dia('hono','奉納')}${dia('zukan','図鑑')}${dia('takara','お宝')}${dia('gacha','みくじ')}</nav>
     <div class="hm-panel">
       <button class="hm-party" id="eq" aria-label="編成を変える">
@@ -2181,7 +2223,7 @@ function menu(){
     </div>
     <button class="hm-st" id="hmst" aria-label="出撃地を選ぶ"><small>出撃地</small><b>${STAGES[stCur()].n}</b></button>
     <button class="hm-go" id="st" aria-label="出撃"><b>出撃</b><svg class="rk" viewBox="0 0 124 124" fill="none" stroke="#8EE9F2" stroke-width="2.5" stroke-linejoin="round"><path d="M20 30l22 16-8 6 24 14M104 30L82 50l9 5-26 16M62 8l-6 24 8 2-10 26M62 116l6-22-8-2 9-22"/></svg></button>
-    <nav class="hm-nav"><button data-go="rank">${svg(NAVI.rank)}ランキング</button><button data-go="how">${svg(NAVI.how)}遊び方</button><button id="hmsw">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>')}表示キャラ</button></nav>
+    <nav class="hm-nav"><button data-go="daily">${svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>')}デイリー${(dqDone()||dqTried())?'':'<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#B83C32;margin-left:4px;vertical-align:top"></i>'}</button><button data-go="banzuke">${svg(NAVI.rank)}番付</button><button id="hmsw">${svg('<path d="M7 7h11l-3-3M17 17H6l3 3"/>')}表示キャラ</button></nav>
     <div class="hm-pick" id="hmpk" hidden></div>
   </div>`;
   // 立ち絵：覚醒衣装は全身→腰上→ふだんの順に試す
@@ -2191,8 +2233,8 @@ function menu(){
   $('st').addEventListener('click',()=>{if(load.length!==3)return;const b=$('st');if(b.classList.contains('zap'))return;b.classList.add('zap');sfx('thunder');setTimeout(()=>start(),RM?0:260)});uiUse('ui_go',$('st'));document.querySelectorAll('.hm-side .dia').forEach((e,i)=>uiUse(i<4?'ui_d'+(i+1):'ui_d1',e));uiUse('ui_pill',$('hmst'));uiUse('ui_panel',$('eq'));uiUse('ui_panel',document.querySelector('.hm-panel'));uiUse('ui_best',document.querySelector('.hm-best'));uiUse('ui_round',$('hmu'));document.querySelectorAll('.hm-wp button,.hm-nav button').forEach(e=>{uiUse('ui_pill',e);uiUse('ui_pill_on',e)});
   $('eq').addEventListener('click',editScr);$('hmu').addEventListener('click',sndCycle);
   document.querySelectorAll('.hm-wp button').forEach(b=>b.addEventListener('click',editScr));
-  document.querySelectorAll('.hm [data-go]').forEach(b=>b.addEventListener('click',()=>({edit:editScr,hono:honoScr,zukan:()=>zukan('chars'),takara:()=>tkScr(),gacha:()=>gachaScr(),rank:rankScr,how:howScr})[b.dataset.go]()));
-  $('hmsw').addEventListener('click',homePick);$('hmst').addEventListener('click',stageSheet);
+  document.querySelectorAll('.hm [data-go]').forEach(b=>b.addEventListener('click',()=>({edit:editScr,hono:honoScr,zukan:()=>zukan('chars'),takara:()=>tkScr(),gacha:()=>gachaScr(),rank:rankScr,daily:dailyScr,banzuke:banzukeScr,how:howScr})[b.dataset.go]()));
+  $('hmhow').addEventListener('click',howScr);$('hmsw').addEventListener('click',homePick);$('hmst').addEventListener('click',stageSheet);
   $('ov').hidden=false;$('ov').scrollTop=0;
 }
 const UII={};function uiUse(k,el){if(!el)return;let o=UII[k];if(!o){o=UII[k]=new Image();o.src='img/'+k+'.webp'}const f=()=>{if(o.naturalWidth)el.classList.add('ui-'+k)};if(o.complete)f();else o.addEventListener('load',f,{once:true})}
@@ -2213,7 +2255,7 @@ function editScr(){
   setMenu(true,CHARS[charK].c);const n=k=>load.indexOf(k)+1;
   $('cd').innerHTML=`${head('編成')}
     <div class="sec">宮守を選ぶ</div>
-    <div class="chars">${Object.keys(CHARS).map(k=>cOpen(k)?`<button class="ch${k===charK?' on':''}${lvOf(k)>=10?' awk':''}" data-c="${k}" style="--c:${CHARS[k].c}"><img src="${PIMG(k)}" alt=""><b>${CHARS[k].n.split(' ')[1]}</b>${lvOf(k)?`<i class="lvb">${lvOf(k)>=10?'覚醒':'Lv'+lvOf(k)}</i>`:''}<small>${CHARS[k].r}</small></button>`:`<button class="ch lock" disabled style="--c:${CHARS[k].c}"><img src="${IMG(k)}" alt=""><b>？？？</b><small>奉納${CLOCK[k]}</small></button>`).join('')}</div>
+    <div class="chars">${Object.keys(CHARS).filter(k=>!cHide(k)).map(k=>cOpen(k)?`<button class="ch${k===charK?' on':''}${lvOf(k)>=10?' awk':''}" data-c="${k}" style="--c:${CHARS[k].c}"><img src="${PIMG(k)}" alt=""><b>${CHARS[k].n.split(' ')[1]}</b>${lvOf(k)?`<i class="lvb">${lvOf(k)>=10?'覚醒':'Lv'+lvOf(k)}</i>`:''}<small>${CHARS[k].r}</small></button>`:`<button class="ch lock" disabled style="--c:${CHARS[k].c}"><img src="${IMG(k)}" alt=""><b>？？？</b><small>${CLOCK[k]?'奉納'+CLOCK[k]:CSP[k]}</small></button>`).join('')}</div>
     <div class="allyd">${CHARS[charK].d}<br><span class="elh">得意属性 ${elTag(CEL[charK])} 同じ属性の武器を使うと威力+20%</span></div>
     <div class="elcyc">${['rai','sui','ka','ju','ishi','rai'].map(elTag).join('<b>›</b>')}<small>矢印の先の属性に強い（威力1.5倍）。逆は0.7倍</small></div>
     <div class="sec"><span>武器を3つ選ぶ</span><span>${load.length}/3</span></div>
@@ -2242,7 +2284,7 @@ const SHU={
   matsuri:{ch:'祭',n:'宮まつりの大通り',rd:'栃木県最大級の夏祭り',t:['「ふるさと宮まつり」は、例年8月の最初の土日に開かれる宇都宮の夏祭り。','大通りを中心に、40基をこえるみこしが練り歩く。','お囃子や和太鼓、おどり、郷土芸能も披露される。']},
   orion:{ch:'星',n:'オリオン通り',rd:'三ツ星のアーケード',t:['戦後まもない1947年、一条町・江野町・曲師町の3町が、オリオン座の三ツ星にちなんで名付けた商店街。','東武宇都宮駅の近くからバンバ通りまで、全体に屋根がかかったアーケードが続く。','途中の「オリオンスクエア」は屋根つきの屋外ステージ広場で、イベントが開かれる。']}};
 let shuin=store.get('rb_shuin',{});
-function gainShuin(k){if(!SHU[k]||shuin[k])return;const d=new Date();shuin[k]=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;store.set('rb_shuin',shuin);seen._new=1;store.set('rb_seen',seen);S.newShu=SHU[k].n;if(Object.keys(SHU).every(x=>shuin[x]))S.shuinDone=1;S.tx.push({x:W/2,y:H*.42,s:'御朱印「'+SHU[k].n+'」',l:2.2,c:'#ff8a80'})}
+function gainShuin(k){if(!SHU[k]||shuin[k])return;const d=new Date();shuin[k]=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;store.set('rb_shuin',shuin);if(k==='orion')cUnlock('mitsuki');seen._new=1;store.set('rb_seen',seen);S.newShu=SHU[k].n;if(Object.keys(SHU).every(x=>shuin[x]))S.shuinDone=1;S.tx.push({x:W/2,y:H*.42,s:'御朱印「'+SHU[k].n+'」',l:2.2,c:'#ff8a80'})}
 function shuSVG(k,on){const c=SHU[k].ch,dt=on?shuin[k]:'';return `<svg class="shu" viewBox="0 0 120 120" aria-hidden="true"><rect x="4" y="4" width="112" height="112" rx="10" fill="#f6efe1"/><circle cx="60" cy="58" r="40" fill="none" stroke="#d63031" stroke-width="5"/><circle cx="60" cy="58" r="33" fill="none" stroke="#d63031" stroke-width="1.5"/><text x="60" y="73" text-anchor="middle" font-family="'Dela Gothic One','M PLUS 1p',serif" font-size="40" fill="#d63031">${on?c:'？'}</text><text x="60" y="110" text-anchor="middle" font-family="'Chakra Petch',sans-serif" font-size="10" fill="#4a3f35">${dt}</text></svg>`}
 /* ---------- お宝（4000分の1で魔物が落とす） ---------- */
 const TK_RATE=1/4000;
@@ -2276,7 +2318,7 @@ function tkApply(M,p){let n=0;for(const t of TKR)if(takara[t.id]){t.f(M,p);n++}i
 function tkGain(id,x,y){const t=TKR.find(q=>q.id===id);if(!t||!S)return;S.stop=Math.max(S.stop,.15);sfx('dodge');
   S.fx.push({k:'ring',x,y,r:16,t:0,l:.7,c:'255,215,106',R:120});parts(x,y,'#ffd76a',22,300);
   if(takara[id]){merit+=30;store.set('rb_merit',merit);S.tx.push({x:W/2,y:H*.36,s:'お宝「'+t.n+'」（2つ目）戦功+30',l:2.2,c:'#ffd76a'});return}
-  const d=new Date();takara[id]=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;store.set('rb_takara',takara);store.set('rb_tknew',1);
+  const d=new Date();takara[id]=`${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`;store.set('rb_takara',takara);store.set('rb_tknew',1);cUnlock('hijiri');
   (S.newTk=S.newTk||[]).push(t.n);S.tx.push({x:W/2,y:H*.36,s:'お宝発見！「'+t.n+'」',l:2.8,c:'#ffd76a',big:2})}
 function tkRoll(e){if(e.k==='boss'||e.k==='pillar'||!TKR.some(t=>t.id===e.k))return;if(Math.random()<TK_RATE)tkGain(e.k,e.x,e.y)}
 function tkIcon(t,on){return `<span class="tki${on?'':' off'}" style="--c:${t.c}"><b>${on?t.ch:'？'}</b><img src="img/t_${t.id}.webp" alt="" onload="this.parentNode.classList.add('im')" onerror="this.remove()"></span>`}
@@ -2305,7 +2347,7 @@ function gRoll(g2){gacha.pity=(gacha.pity||0)+1;gacha.n=(gacha.n||0)+1;let r=Mat
   const before=wCopies(k);if(before>=GMAX+1){const m=GCONV[wR(k)];merit+=m;return{k,conv:m}}
   gacha.own[k]=(gacha.own[k]||0)+1;return{k,nw:before===0,t:wTotsu(k)}}
 function gPull(n){const cost=n===10?GCOST10:GCOST;if(saisen<cost)return;saisen-=cost;const res=[];
-  for(let i=0;i<n;i++){const g2=n===10&&i===n-1&&!res.some(x=>x.k);res.push(gRoll(g2))}
+  for(let i=0;i<n;i++){const g2=n===10&&i===n-1&&!res.some(x=>wR(x.k)>=2);res.push(gRoll(g2))}
   store.set('rb_gacha',gacha);store.set('rb_saisen',saisen);store.set('rb_merit',merit);gShow(res,()=>gachaScr(res))}
 /* みくじの演出：賽銭→鈴→落雷（色でレア度）→結果。確定演出と昇格演出あり */
 let gfxT=[];
@@ -2348,10 +2390,10 @@ function gachaScr(res){setMenu(true);bgmPlay('miku');
     <div class="gc-hero"><div class="gc-bal"><span>賽銭</span><b>${saisen.toLocaleString()}</b></div></div>
     ${res?`<div class="gc-res t${top}">${res.map(card).join('')}</div>`:`<p class="gc-lead">二荒山の雷神に賽銭を納めて、みくじを引く。武器は★1〜★3。★2と★3は、みくじでしか手に入らない。同じ武器がまた出ると「凸」が進み、その武器の威力が+10%ずつ伸びる（${GMAX}凸まで、最大+50%）。${GMAX}凸のあとは戦功に変わる。</p>`}
     <div class="gc-btn"><button class="btn" id="g1"${saisen<GCOST?' disabled':''}>1回引く<small>賽銭 ${GCOST}</small></button><button class="btn" id="g10"${saisen<GCOST10?' disabled':''}>10回引く<small>賽銭 ${GCOST10}・★2以上1つ確定</small></button></div>
-    <p class="gc-pity">★3まで、あと ${GPITY-(gacha.pity||0)} 回で確定（天井 ${GPITY}回）</p>
+    <p class="gc-pity">★3まで、あと ${GPITY-(gacha.pity||0)} 回で確定（天井 ${GPITY}回）</p><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.1);margin:2px 24px 12px;overflow:hidden" aria-label="天井までの進み具合"><i style="display:block;height:100%;width:${Math.min(100,(gacha.pity||0)/GPITY*100)}%;background:linear-gradient(90deg,#ffd76a,#ff8fc8,#8ee9f2)"></i></div>
     <div class="sec">みくじの中身</div>
     <div class="gc-list">${[3,2,1].map(r=>Object.keys(WD).filter(k=>wR(k)===r).map(k=>`<div class="gl r${r}${rrC(k)}" style="--c:${WD[k].c}"><span class="gi">${gIc(k)}</span><span class="gt"><b>${'★'.repeat(r)} ${elTag(WEL[k])}${WD[k].n}</b><small>${WD[k].d}</small></span><span class="gv">${wOpen(k)?wTotsu(k)+'凸':'未入手'}</span></div>`).join('')).join('')}</div>
-    <p class="gc-rate">出る確率：★3 計4%（3種で等分）、★2 計22%（3種で等分）、★1 計74%（8種で等分）。5凸の武器がまた出たら、戦功に変わる（★1は20、★2は60、★3は200）。賽銭は、出撃の結果に応じてもらえる（遊んだウェーブ×6＋大妖×30＋撃破数÷30）。</p></div>`;
+    <p class="gc-rate">出る確率：★3 計4%（3種で等分）、★2 計22%（3種で等分）、★1 計74%（8種で等分）。5凸の武器がまた出たら、戦功に変わる（★1は20、★2は60、★3は200）。賽銭は、出撃の結果に応じてもらえる（遊んだウェーブ×6＋大妖×30＋撃破数÷30）。1日1回、ログインボーナスで900もらえる。</p></div>`;
   $('bk').addEventListener('click',menu);$('g1').addEventListener('click',()=>gPull(1));$('g10').addEventListener('click',()=>gPull(10));
   if(res){res.forEach((x,i)=>{const r=wR(x.k),dl=r===3?res.length*.09+.55:i*.09;gfxT.push(setTimeout(()=>{sfx('flip',.01);if(r>1)sfx('g'+r,.05)},(RM?0:dl*1000)+80))})}store.set('rb_merit',merit);
   $('ov').hidden=false;$('ov').scrollTop=0}
@@ -2362,11 +2404,11 @@ function zukan(tab){bgmPlay('shinpi');
   setMenu(true);if(seen._new){delete seen._new;store.set('rb_seen',seen)}
   if(tab==='place')return zukanPlace();
   if(tab==='map')return zukanMap();
-  const list=tab==='chars'?Object.keys(CHARS).map(k=>({id:k,img:k,n:CHARS[k].n,rd:CHARS[k].r,c:CHARS[k].c,open:cOpen(k)})):(tab==='enemy'?ZE:ZB).map(e=>Object.assign({},e,{open:isSeen(e.id)}));
+  const list=tab==='chars'?Object.keys(CHARS).filter(k=>!cHide(k)).map(k=>({id:k,img:k,n:CHARS[k].n,rd:CHARS[k].r,c:CHARS[k].c,open:true,got:cOpen(k)})):(tab==='enemy'?ZE:ZB).map(e=>Object.assign({},e,{open:isSeen(e.id)}));
   const got=list.filter(e=>e.open).length;
   $('cd').innerHTML=`${head('図鑑')}${ztabs(tab)}
-    <div class="zprog">${tab==='chars'?`宮守の一族 ${list.filter(e=>e.open).length} / ${list.length}`:`発見 ${got} / ${list.length}`}</div>
-    <div class="zg">${list.map(e=>`<button class="zc${e.open?'':' lock'}" data-z="${e.id}" style="--c:${e.c}"${e.open?'':' aria-disabled="true"'}><img src="img/${tab==='chars'?'c_'+e.img:e.img}.webp" alt=""${tab==='chars'?` onerror="this.onerror=null;this.src='img/${e.img}.webp'"`:''}><b>${e.open?e.n:'？？？'}</b><small>${e.open?e.rd:tab==='chars'?'奉納で解放':'未発見'}</small></button>`).join('')}</div>
+    <div class="zprog">${tab==='chars'?`宮守の一族 ${list.filter(e=>e.got).length} / ${list.length}`:`発見 ${got} / ${list.length}`}</div>
+    <div class="zg">${list.map(e=>`<button class="zc${e.open?'':' lock'}" data-z="${e.id}" style="--c:${e.c};position:relative"${e.open?'':' aria-disabled="true"'}>${e.open&&znew[e.id]?'<i style="position:absolute;top:6px;right:6px;z-index:2;padding:2px 7px;border-radius:999px;background:#B83C32;color:#fff;font:800 11px/1.4 sans-serif;font-style:normal;box-shadow:0 0 10px rgba(255,90,70,.75)">NEW</i>':''}<img src="img/${tab==='chars'?'c_'+e.img:e.img}.webp" alt=""${tab==='chars'?` onerror="this.onerror=null;this.src='img/${e.img}.webp'"`:''}><b>${e.open?e.n:'？？？'}</b><small>${e.open?(tab==='chars'&&!e.got?'未解放':e.rd):'未発見'}</small></button>`).join('')}</div>
     ${tab!=='chars'&&got<list.length?'<p class="hint" style="text-align:center">戦場で出会うと記録される</p>':''}`;
   $('bk').addEventListener('click',menu);
   document.querySelectorAll('.zt button').forEach(b=>b.addEventListener('click',()=>zukan(b.dataset.t)));
@@ -2404,7 +2446,7 @@ function mapSVG(sel){
 function zukanMap(sel){
   sel=sel||'oya';const P=MAPP.find(x=>x.id===sel);
   const mem=P.m.map(([t,id])=>{
-    if(t==='chars'){const C=CHARS[id];if(!C)return '';return `<button data-t="chars" data-i="${id}" style="--c:${C.c}"><img src="img/c_${id}.webp" alt="" onerror="this.onerror=null;this.src='img/${id}.webp'"><b style="color:${C.c}">${C.n.split(' ')[1]}</b></button>`}
+    if(t==='chars'){const C=CHARS[id];if(!C||cHide(id))return '';return `<button data-t="chars" data-i="${id}" style="--c:${C.c}"><img src="img/c_${id}.webp" alt="" onerror="this.onerror=null;this.src='img/${id}.webp'"><b style="color:${C.c}">${C.n.split(' ')[1]}</b></button>`}
     const E=(t==='enemy'?ZE:ZB).find(e=>e.id===id);if(!E)return '';const op=isSeen(id);
     return `<button class="${op?'':'lock'}" data-t="${t}" data-i="${id}"${op?'':' aria-disabled="true"'}><img src="img/${E.img}.webp" alt=""><b>${op?E.n.split(' ').pop():'？？？'}</b></button>`}).join('');
   $('cd').innerHTML=`${head('図鑑')}${ztabs('map')}${mapSVG(sel)}
@@ -2430,6 +2472,7 @@ function zukanPlace(){
   $('ov').hidden=false;$('ov').scrollTop=0;
 }
 function zdetail(tab,id,back){
+  if(znew[id]){delete znew[id];store.set('rb_znew',znew)}
   let h;
   if(tab==='chars'){const C=CHARS[id],Z=ZK[id];
     h=`<div class="zd" style="--c:${C.c}"><img class="zi${lvOf(id)>=10&&AWK[id]&&AWK[id].p?' zf':''}" src="${lvOf(id)>=10&&AWK[id]&&AWK[id].p?`img/${id}_kf.webp`:IMG(id)}" alt=""><h3>${C.n}</h3><div class="rd">${Z.rd}</div><div class="tg"><span>${C.r}</span><span>宮守</span></div>
@@ -2446,28 +2489,83 @@ function honoScr(){setMenu(true);bgmPlay('shinpi');
   $('cd').innerHTML=`${head('奉納')}<div class="merit"><small>手元の戦功</small><b>${merit.toLocaleString()}</b></div>
     <div class="mnote">戦功は出撃のたびに貯まる。ウェーブ×10、大妖1体につき40、撃破10体につき1。二荒山の社に奉納すると、宮守の力が少しだけ底上げされる。</div>
     <div class="sec">宮守の修練（キャラ別）</div><div class="mnote">宮守ごとに10段階まで鍛えられる。1段ごとに、その宮守の攻撃力と最大アーマーが+2.5%。10段目で「覚醒」し、見た目が変わってさらに強くなる。仲間として連れていっても効く。</div>
-    ${Object.keys(CHARS).map(k=>{const C=CHARS[k],L=lvOf(k),c=LVC[L],b=Math.round(lvBonus(L)*1000)/10;return `<div class="hn cl${L>=10?' awk':''}" style="--c:${C.c}"><img class="cav" src="${PIMG(k)}" alt=""><span class="tx"><b>${C.n}${L>=10?'<i class="awkb">覚醒</i>':''}</b><small>${L>=10?`攻撃力・最大アーマー+${b}%、移動+8%、LRTゲージ+15%${KART[k]?`<br><span style="color:#ffd76a">真覚醒「${KART[k].t}」：${KART[k].d}</span>`:''}`:`Lv${L}　攻撃力・最大アーマー+${b}%${L===9?'<br>次で覚醒（見た目が変わる）':''}${KART[k]?'<br><span style="color:#ffd76a">覚醒の絵あり：覚醒するとさらに強くなる</span>':''}`}</small><span class="pips p10">${Array.from({length:10},(_,i)=>`<i class="${i<L?'on':''}${i===9?' g':''}"></i>`).join('')}</span></span>${L>=10?'<button disabled>覚醒済み</button>':`<button data-h="lv_${k}" data-c="${c}"${merit<c?' disabled':''}>${L===9?'覚醒':'奉納'}<br>${c}</button>`}</div>`}).join('')}
+    ${Object.keys(CHARS).filter(k=>!cHide(k)).map(k=>{const C=CHARS[k],L=lvOf(k),c=LVC[L],b=Math.round(lvBonus(L)*1000)/10;return `<div class="hn cl${L>=10?' awk':''}" style="--c:${C.c}"><img class="cav" src="${PIMG(k)}" alt=""><span class="tx"><b>${C.n}${L>=10?'<i class="awkb">覚醒</i>':''}</b><small>${L>=10?`攻撃力・最大アーマー+${b}%、移動+8%、LRTゲージ+15%${KART[k]?`<br><span style="color:#ffd76a">真覚醒「${KART[k].t}」：${KART[k].d}</span>`:''}`:`Lv${L}　攻撃力・最大アーマー+${b}%${L===9?'<br>次で覚醒（見た目が変わる）':''}${KART[k]?'<br><span style="color:#ffd76a">覚醒の絵あり：覚醒するとさらに強くなる</span>':''}`}</small><span class="pips p10">${Array.from({length:10},(_,i)=>`<i class="${i<L?'on':''}${i===9?' g':''}"></i>`).join('')}</span></span>${L>=10?'<button disabled>覚醒済み</button>':`<button data-h="lv_${k}" data-c="${c}"${merit<c?' disabled':''}>${L===9?'覚醒':'奉納'}<br>${c}</button>`}</div>`}).join('')}
     <div class="sec">お札</div>${HONO.map(h=>row(h.id,h.n,h.d,h.c,h.ic,hono[h.id]||0,h.max,h.cost[hono[h.id]||0])).join('')}
-    ${BETA_ALL?'<div class="sec">宮守・武器の解放</div><p style="font-size:13px;opacity:.8;margin:4px 2px 12px">β版では、すべての宮守と武器が最初から使える。</p>':`<div class="sec">宮守の解放</div>${Object.keys(CLOCK).map(k=>row('c_'+k,CHARS[k].n+'（'+CHARS[k].r+'）',CHARS[k].d,CHARS[k].c,'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',hono['c_'+k]?1:0,1,CLOCK[k])).join('')}
-    <div class="sec">武器の解放</div>${Object.keys(LOCKW).map(k=>row('w_'+k,WD[k].n,WD[k].d,WD[k].c,WD[k].ic,hono['w_'+k]?1:0,1,LOCKW[k])).join('')}`}`;
+    <div class="sec">宮守の解放</div>${Object.keys(CLOCK).map(k=>row('c_'+k,CHARS[k].n+'（'+CHARS[k].r+'）',CHARS[k].d,CHARS[k].c,'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',hono['c_'+k]?1:0,1,CLOCK[k])).join('')}<p style="font-size:13px;opacity:.8;margin:4px 2px 12px">一条 みつきはオリオン通りの大妖を討伐、峰岸 聖ははじめてお宝を手に入れると仲間になる。</p>
+    ${wBase('spear')?'':`<div class="sec">武器の解放</div>${Object.keys(LOCKW).map(k=>row('w_'+k,WD[k].n,WD[k].d,WD[k].c,WD[k].ic,hono['w_'+k]?1:0,1,LOCKW[k])).join('')}`}`;
   $('bk').addEventListener('click',menu);
   document.querySelectorAll('.hn button[data-h]').forEach(b=>b.addEventListener('click',()=>{const id=b.dataset.h,c=+b.dataset.c;if(merit<c)return;
     merit-=c;store.set('rb_merit',merit);hono[id]=(hono[id]||0)+1;store.set('rb_hono',hono);sfx('dodge');if(id.startsWith('lv_')&&hono[id]>=10){const k=id.slice(3);awkLoad(k);sfx('bell');let t=document.getElementById('sndt');if(!t){t=document.createElement('div');t.id='sndt';t.className='sndt';document.body.appendChild(t)}t.textContent=CHARS[k].n+' 覚醒！';t.classList.add('on','awk');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on','awk'),2200)}const sy=$('ov').scrollTop;honoScr();$('ov').scrollTop=sy}));
   $('ov').hidden=false;
 }
 function rankScr(){setMenu(true);$('cd').innerHTML=`${head('ランキング')}<div class="bestl" style="text-align:left">あなたのベスト ${best.toLocaleString()}</div><div id="rkb">${boardHTML()}</div>`;$('bk').addEventListener('click',menu);$('ov').scrollTop=0}
-function howScr(){setMenu(true);$('cd').innerHTML=`${head('遊び方')}<div class="how">
+function howScr(){setMenu(true);$('cd').innerHTML=`${head('遊び方')}<p style="margin:0 2px 12px;font-size:13px"><button id="svjump" style="background:none;border:0;padding:0;color:var(--kogane);font:inherit;text-decoration:underline;cursor:pointer">データ引き継ぎ（機種変更）はこのページの下 ↓</button></p><div class="how">
   <h4>動かす</h4><p>画面をドラッグすると移動する。攻撃は近くの敵へ自動で出る。PCは WASD か矢印キー。</p>
   <h4>ダッシュ</h4><p>ダッシュ中は無敵。敵の攻撃をギリギリでかわすと「回避！」になり、LRTゲージが溜まる。PCは Shift。</p>
   <h4>LRT（必殺技）</h4><p>ゲージが満タンになったら押す。路面電車が画面を走り抜けて、敵も弾もまとめて消し飛ばす。PCは Space。</p>
   <h4>コンボ</h4><p>撃破を続けるとコンボが伸びる。スコアの倍率が上がり、LRTゲージも溜まりやすくなる。被弾すると切れる。</p>
   <h4>強化と大妖</h4><p>ウェーブを越えるたびに強化カードを1枚選ぶ。5ウェーブごとに大妖（ボス）が現れ、倒すと次のステージへ進む。</p>
   <h4>ステージの仕掛け</h4><p>駅東口では本物のLRTが10秒ごとに通る。敵も自分も轢かれるので、敵を線路に誘い込もう。釜川の水場では足が鈍るけど、水に浸かった敵へ攻撃すると電撃が広がる。大谷では石柱を壊すと落石が起きる。参道の鳥居をくぐると5秒間強くなる。</p>
-  <h4>奉納</h4><p>出撃のたびに戦功が貯まる。ホームの「奉納」で、初期アーマーやLRTゲージの底上げ、武器の解放ができる。</p>
+  <h4>奉納</h4><p>出撃のたびに戦功が貯まる。ホームの「奉納」で、初期アーマーやLRTゲージの底上げ、宮守（律・ここな・ひより）の解放ができる。</p>
   <h4>属性</h4><p>武器・魔物・宮守には、宇都宮にちなんだ5つの属性がある。雷（雷都）、水（釜川・鬼怒川）、火（餃子の炎・提灯）、樹（大いちょう・桜・竹林）、石（大谷石）。</p><p>雷→水→火→樹→石→雷 の順に、矢印の先の属性に強い。強い相手には威力1.5倍で「弱点」と出る。逆に弱い相手には0.7倍で「いまひとつ」と出る。宮守の得意属性と同じ属性の武器を使うと、威力+20%。釜川水鉄砲で濡れた敵には、雷の攻撃が1.3倍効く（感電）。魔物の属性は図鑑で見られる。</p>
   <h4>武器の進化と凸</h4><p>★1の武器は、強化カードで条件を満たすと、金色の「進化」カードが出る。だれが使っても進化できる。</p><p>雷神みくじの★2・★3の武器は進化しないが、もとから強い。どの武器も、みくじで同じものが出ると凸が進み、威力が上がる。</p></div>
-  <div class="sub2" style="display:flex;gap:8px"><button class="btn sub" id="rt" style="flex:1;margin:0;padding:0 10px">チュートリアルをもう一度</button></div>`;
-  $('bk').addEventListener('click',menu);$('rt').addEventListener('click',()=>{store.set('rb_tut',false);start()});$('ov').scrollTop=0}
+  <div class="sub2" style="display:flex;gap:8px"><button class="btn sub" id="rt" style="flex:1;margin:0;padding:0 10px">チュートリアルをもう一度</button></div>
+  <h4 id="svsec" style="margin-top:22px">データ引き継ぎ（機種変更）</h4><p style="font-size:13px;line-height:1.7">新しいスマホに、今の進みぐあいを移せる。<br>① 今のスマホで「引き継ぎコードを発行」を押して、コードをコピーする。<br>② コードをメモアプリやLINEのKeepなどに貼って、保存しておく。<br>③ 新しいスマホでこのゲームを開き、「引き継ぎコードを入力」に貼り付ける。</p>
+  <div style="display:flex;flex-direction:column;gap:8px"><button class="btn sub" id="svx" style="margin:0;padding:0 10px">引き継ぎコードを発行</button><button class="btn sub" id="svi" style="margin:0;padding:0 10px">引き継ぎコードを入力</button></div>
+  <div id="svb"></div>`;
+  $('bk').addEventListener('click',menu);$('rt').addEventListener('click',()=>{store.set('rb_tut',false);start()});
+  $('svjump').addEventListener('click',()=>{const e=$('svsec');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})});
+  $('svx').addEventListener('click',()=>{const c=saveExport();$('svb').innerHTML=`<textarea id="svt" readonly style="width:100%;height:96px;margin-top:10px;font-size:11px;word-break:break-all"></textarea><button class="btn sub" id="svc" style="width:100%;margin:6px 0 0">コードをコピー</button><p style="font-size:12px;opacity:.75;margin:6px 2px">コピーしたら、なくさないように保存しておいてね。</p>`;$('svt').value=c;
+    $('svc').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(c);$('svc').textContent='コピーした！'}catch(e){$('svt').focus();$('svt').select();$('svc').textContent='上の文字を長押ししてコピーしてね'}})});
+  $('svi').addEventListener('click',()=>{$('svb').innerHTML=`<textarea id="svt" placeholder="ここに引き継ぎコードを貼り付ける" style="width:100%;height:96px;margin-top:10px;font-size:11px;word-break:break-all"></textarea><button class="btn sub" id="svg" style="width:100%;margin:6px 0 0">このコードで引き継ぐ</button><p id="svm" style="font-size:13px;margin:6px 2px"></p>`;let arm=0;
+    $('svg').addEventListener('click',()=>{const r=saveParse($('svt').value),d=r&&r.data;if(!d){$('svm').textContent='引き継ぎコードが正しくない（'+((r&&r.err)||'形式がちがう')+'）。前のスマホでコピーし直してね';arm=0;$('svg').textContent='このコードで引き継ぐ';return}
+      if(!arm){arm=1;$('svg').textContent='もう一度押して引き継ぐ';$('svm').textContent='このスマホの今のデータは消えて、引き継いだデータに置き換わる。よければ、もう一度押してね';return}
+      if(saveImport(d)){$('svg').disabled=true;$('svm').textContent='引き継ぎ完了！ 再起動する…';setTimeout(()=>location.reload(),700)}else{arm=0;$('svg').textContent='このコードで引き継ぐ';$('svm').textContent='引き継ぎに失敗した。このスマホのデータは元のまま。もう一度試してね';saveWarn()}})});
+  $('ov').scrollTop=0}
+/* セーブの書き出し・読み込み。ログボ・デイリーの受け取り記録は、今の端末のものを残す（読み込みで二重取りできないように） */
+const SAVE_KEEP=['rb_saiday','rb_sai0','rb_dqtry','rb_dqday','rb_dqans','rb_tmax','rb_seiki'];
+function saveExport(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('rb_')===0&&k.indexOf('rb__')!==0)o[k]=localStorage.getItem(k)}}catch(e){}
+  return 'MIYA1:'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))}
+/* 引き継ぎコードの検証：キーごとに型と数値の範囲を確かめる。知らないキーは捨てる */
+const isI=(v,a,b)=>typeof v==='number'&&Number.isInteger(v)&&v>=a&&v<=b;
+const isO=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const isS=(v,n)=>typeof v==='string'&&v.length<=(n||40);
+const objOf=(v,f)=>isO(v)&&Object.keys(v).length<=500&&Object.keys(v).every(k=>k.length<=40&&f(v[k]));
+const SAVE_RULE={
+  rb_saisen:v=>isI(v,0,1e8),rb_merit:v=>isI(v,0,1e8),rb_best:v=>isI(v,0,1e10),
+  rb_char:v=>isS(v)&&!!CHARS[v],rb_ally2:v=>isS(v)&&(v==='none'||!!CHARS[v]),
+  rb_load:v=>Array.isArray(v)&&v.length<=3&&v.every(k=>isS(k)&&!!WD[k]),
+  rb_homech:v=>v===null||(isO(v)&&isS(v.k)&&!!CHARS[v.k]&&(v.o==='n'||v.o==='k')),
+  rb_hono:v=>objOf(v,x=>isI(x,0,100)),
+  rb_gacha:v=>isO(v)&&objOf(v.own||{},x=>isI(x,0,1e5))&&Object.keys(v.own||{}).every(k=>!!WD[k])&&isI(v.pity||0,0,GPITY)&&isI(v.n||0,0,1e7),
+  rb_kills:v=>objOf(v,x=>isI(x,0,1e9)),rb_seen:v=>objOf(v,x=>x===1||x===true),rb_znew:v=>objOf(v,x=>x===1||x===true),
+  rb_shuin:v=>objOf(v,x=>isS(x,20)||x===1),rb_takara:v=>objOf(v,x=>isS(x,20)||x===1),rb_cun:v=>objOf(v,x=>isS(x,20)||x===1),
+  rb_titles:v=>objOf(v,x=>x===1||x===true),rb_startst:v=>isI(v,0,STAGES.length-1),
+  rb_snd:v=>isI(v,0,2),rb_mute:v=>typeof v==='boolean',rb_tut:v=>typeof v==='boolean',rb_tknew:v=>isI(v,0,1),
+  rb_sai0:v=>isI(v,0,1),rb_saiday:v=>isS(v,12),rb_dqday:v=>isS(v,12),rb_dqtry:v=>isS(v,12),
+  rb_dqans:v=>v===null||(isO(v)&&isS(v.k,12)&&isI(v.ok,0,1)),
+  rb_rkrec:v=>v===null||(isO(v)&&isI(v.score,0,5e7)&&isI(v.wave,0,9999)&&isS(v.ch)&&!!CHARS[v.ch]),rb_rkpend:v=>v===null||(isO(v)&&isI(v.score,0,5e7)&&isI(v.wave,0,9999)&&isS(v.ch)&&!!CHARS[v.ch]),
+  rb_rkname:v=>v===''||(isS(v,10)&&!nameCheck(v)),rb_rkuid:v=>isS(v,128),rb_tmax:v=>isI(v,0,9e15),rb_seiki:v=>v===1||v==='1'
+};
+const SAVE_NEED=['rb_saisen','rb_merit','rb_gacha'];
+function saveParse(t){try{t=String(t||'').trim();if(t.length>600000)return {err:'長すぎる'};if(t.indexOf('MIYA1:')!==0)return {err:'形式がちがう'};
+  const o=JSON.parse(decodeURIComponent(escape(atob(t.slice(6)))));if(!isO(o))return {err:'中身が読めない'};
+  const d={};for(const k in o){const R=SAVE_RULE[k];if(!R)continue;if(typeof o[k]!=='string')return {err:'データの形がちがう'};
+    let v;if(k==='rb_seiki')v=o[k];else{try{v=JSON.parse(o[k])}catch(e){return {err:'データが壊れている'}}}
+    if(!R(v))return {err:'おかしな値がある'};d[k]=o[k]}
+  for(const k of SAVE_NEED)if(!(k in d))return {err:'必要なデータが足りない'};
+  return {data:d}}catch(e){return {err:'形式がちがう'}}}
+/* 引き継ぎ：①今のデータを控える ②書き込めるか先に試す ③上書きする ④失敗したら控えから元に戻す。成功したらtrue */
+function saveImport(o){const bak={};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('rb_')===0&&k.indexOf('rb__')!==0)bak[k]=localStorage.getItem(k)}}catch(e){return false}
+  const want={};for(const k in o)if(SAVE_KEEP.indexOf(k)<0)want[k]=o[k];for(const k of SAVE_KEEP)if(k in bak)want[k]=bak[k];want.rb_seiki='1';
+  try{localStorage.setItem('rb__imp',JSON.stringify(want));localStorage.removeItem('rb__imp')}catch(e){try{localStorage.removeItem('rb__imp')}catch(_){}return false}
+  const touched=[];
+  try{for(const k in want){touched.push(k);localStorage.setItem(k,want[k])}
+    for(const k in want)if(localStorage.getItem(k)!==want[k])throw new Error('verify');
+    for(const k in bak)if(!(k in want))localStorage.removeItem(k);
+    return true}
+  catch(e){for(const k of touched){try{if(k in bak)localStorage.setItem(k,bak[k]);else localStorage.removeItem(k)}catch(_){}}return false}}
 /* ---------- ランキング ---------- */
 let DB=null,USR=null,myId=null,board=null,boardMsg='',NM={};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2521,8 +2619,8 @@ function choose(){
   const st0=S.wave===(S.w0||0),boss=!st0&&S.wave>0&&S.wave%5===0;
   const card=u=>{if(u.evo){const k=u.evo;return`<button class="up evoc" data-id="evo:${k}" style="--c:#ffd76a"><span class="ic" style="color:${WD[k].c}">${svg(WD[k].ic)}</span><span><b>進化：${WD[k].n} → ${EVO[k].n}</b><small>${EVO[k].d}</small></span><span class="lv">EVOLVE</span></button>`}
     const lv=S.lv[u.id]||0;return`<button class="up" data-id="${u.id}" style="--c:${u.c}"><span class="ic">${svg(u.ic)}</span><span><b>${u.n}</b><small>${u.d}</small></span><span class="lv">${u.id==='heal'?'':u.over?(lv?'×'+(lv+1):'∞'):lv?'Lv'+lv+'→'+(lv+1):'NEW'}</span></button>`};
-  $('cd').innerHTML=`<div class="ttl">${st0?(S.w0?'出陣の備え':'出陣の札'):boss?'大妖討伐ボーナス':'WAVE '+S.wave+' CLEAR'}</div>
-    ${S.newShu?`<p class="shg">御朱印「${S.newShu}」を授かった（図鑑・名所）</p>`:''}${S.newTk&&S.newTk.length?`<p class="shg tkg2">お宝「${S.newTk.join('」「')}」を手に入れた（お宝の殿堂）</p>`:''}${st0&&S.w0?`<p class="shg">${STAGES[S.stage].n}（WAVE ${S.w0+1}）から出撃。${S.autoN?'おまかせで強化を'+S.autoN+'枚もらった':''}</p>`:''}<p>強化を1つ選ぶ${S.picks>1?'（あと'+S.picks+'回）':''}</p>
+  $('cd').innerHTML=`<div class="ttl">${st0?(S.daily?'デイリー 強化の抽選':S.w0?'出陣の備え':'出陣の札'):boss?'大妖討伐ボーナス':'WAVE '+S.wave+' CLEAR'}</div>
+    ${S.newShu?`<p class="shg">御朱印「${S.newShu}」を授かった（図鑑・名所）</p>`:''}${S.newCh?`<p class="shg">宮守「${S.newCh}」が仲間になった（編成で選べる）</p>`:''}${S.newTk&&S.newTk.length?`<p class="shg tkg2">お宝「${S.newTk.join('」「')}」を手に入れた（お宝の殿堂）</p>`:''}${st0&&S.w0?`<p class="shg">${STAGES[S.stage].n}（WAVE ${S.w0+1}）から出撃。${S.autoN?'おまかせで強化を'+S.autoN+'枚もらった':''}</p>`:''}<p>強化を1つ選ぶ${S.picks>1?'（あと'+S.picks+'回）':''}</p>
     <div class="ups">${opts.map(card).join('')}</div>
     ${tipHTML()}${chips()}${evoHint()}`;
   $('ov').hidden=false;sfx('wave');
@@ -2531,11 +2629,11 @@ function choose(){
     if(id.startsWith('evo:')){const k=id.slice(4);S.evo[k]=1;renderSlots();setW(k);sfx('burst')}
     else{const u=UPM[id];S.lv[u.id]=(S.lv[u.id]||0)+1;u.f(S.m,S.p);if(u.id==='shield')S.p.sh=true;sfx('dodge')}
     S.picks--;if(S.picks>0){choose();return}
-    $('ov').hidden=true;S.choosing=false;S.newShu=null;S.newTk=null;last=performance.now();nextWave();
+    $('ov').hidden=true;S.choosing=false;S.newShu=null;S.newCh=null;S.newTk=null;last=performance.now();nextWave();
   }));
 }
 /* ---------- 称号 ---------- */
-const BETA_URL='https://claude.ai/artifact/TKcQCvEUoKtxf38Wz3xZr9';
+const BETA_URL='https://uekis0209-boop.github.io/miyasuto-/';
 const rk=k=>S.rk[k]||0;
 const TITLES=[
   {id:'hero',n:'宇都宮の英雄',d:'ウェーブ30に到達した',p:100,ok:()=>S.wave>=30},
@@ -2564,7 +2662,172 @@ const TITLES=[
 let gotT=store.get('rb_titles',{});
 function runTitles(){return TITLES.filter(t=>{try{return t.ok()}catch(e){return false}}).sort((a,b)=>b.p-a.p)}
 function shareText(t){return `MIYA STRIKEで${CHARS[charK].n.split(' ')[1]}が出撃！\nWAVE ${S.wave}・スコア ${S.score.toLocaleString()}・最大${S.cmax}コンボ\n称号「${t.n}」\n雷都・宇都宮を守り抜け⚡\n${BETA_URL}`}
-function gameOver(){
+
+/* ---------- デイリークエスト（正規版） ---------- */
+const DQ_REWARD=500,DQ_SMUL=1.5,DQ_WAVES=5;
+const DQ_ENEMIES=['drone','hound','gunner','tank','gyoza','rinne','rappa','shaker','takenoko','musha','yakisoba','ichigo','hanabi','yugao','mikoshi','lemon','kabuto','horimogu','domeki','mitsuboshi','shutter','uminashi'];
+let dailyRun=null;
+const dqKey=()=>{const d=new Date();return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
+function dqRng(s){let a=0;for(const c of s)a=(a*31+c.charCodeAt(0))>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function dqToday(){const k=dqKey(),r=dqRng('miyasuto-'+k),st=Math.floor(r()*STAGES.length),pool=DQ_ENEMIES.slice(),set=[];while(set.length<5&&pool.length)set.push(pool.splice(Math.floor(r()*pool.length),1)[0]);return{k,st,set}}
+const dqDone=()=>store.get('rb_dqday','')===dqKey();
+const dqTried=()=>store.get('rb_dqtry','')===dqKey()||clockBack(); /* 挑戦は1日1回。時刻が戻っていたら挑戦できない */
+const DQZ=[
+ {q:'宇都宮駅東口から走る路面電車「ライトライン」が開業したのは？',a:['2023年','2019年','2026年'],x:'2023年8月26日に開業した。全部新しく線路を造った路面電車は、国内で75年ぶり。'},
+ {q:'ライトラインの黄色い車体は、何をイメージしている？',a:['雷の稲光','いちょうの葉','餃子の焼き色'],x:'雷都・宇都宮にちなんで、雷の稲光をイメージしている。'},
+ {q:'ライトラインの停留場はいくつ？',a:['19か所','9か所','29か所'],x:'停留場は19か所。全長は約14.6km。'},
+ {q:'大谷石は、どんな種類の石？',a:['凝灰岩','花こう岩','石灰岩'],x:'大谷石は凝灰岩。柔らかく加工しやすく、火に強い。'},
+ {q:'大谷石が使われ、関東大震災でもほぼ無傷だった建物は？',a:['旧帝国ホテル','東京駅','国会議事堂'],x:'旧帝国ホテルに大谷石が使われ、関東大震災でもほぼ無傷だった。'},
+ {q:'宇都宮が「雷都」と呼ばれるのはなぜ？',a:['夏に雷が多いから','雷神の祭りがあるから','発電所が多いから'],x:'夏（4〜9月）の雷の日数が、全国でもトップクラスに多い。'},
+ {q:'郷土玩具「黄ぶな」は、どんな言い伝えから生まれた？',a:['病が治った','大雨がやんだ','戦に勝った'],x:'黄色いふなを食べて病が治った言い伝えから生まれた、無病息災の縁起物。'},
+ {q:'栃木県のいちごの収穫量が日本一になったのは、何年産から？',a:['1968年産','1998年産','2010年産'],x:'1968年産から57年連続で日本一が続いている。'},
+ {q:'かんぴょうは、何の実から作る？',a:['ゆうがお','へちま','かぼちゃ'],x:'ゆうがおの実を細長くむいて干したもの。'},
+ {q:'かんぴょうの全国の生産量のうち、栃木県が占める割合は？',a:['99%以上','約50%','約75%'],x:'栃木県が全国の生産量の99%以上を占める。'},
+ {q:'「オリオン通り」の名前の由来は？',a:['オリオン座の三ツ星','星がよく見える丘','昔の映画館の名前'],x:'一条町・江野町・曲師町の3つの町を、オリオン座の三ツ星になぞらえた。'},
+ {q:'オリオン通りが名付けられたのは何年？',a:['1947年','1964年','1989年'],x:'戦後まもない1947年に名付けられた。'},
+ {q:'まちなかを流れる釜川の、めずらしい特徴は？',a:['上下2段の二層構造','川底が大谷石','冬に凍る'],x:'西田橋〜今小路橋の区間は、上下2層の構造になっている。'},
+ {q:'「ふるさと宮まつり」が開かれるのは、例年何月？',a:['8月','5月','11月'],x:'例年8月の最初の土日。40基をこえるみこしが練り歩く。'},
+ {q:'大谷寺で、岩壁に彫られているものは？',a:['磨崖仏','龍の絵','古い地図'],x:'岩壁に仏さまが彫られた磨崖仏がある。'},
+ {q:'大谷資料館の採掘跡の、平均の深さは？',a:['約30m','約5m','約100m'],x:'広さ約2万㎡、平均の深さ約30mの地下空間。'},
+ {q:'空襲で焼けたが翌春に芽吹き、復興のシンボルになった木は？',a:['旭町の大いちょう','八幡山の桜','二荒山の杉'],x:'樹齢約400年の大いちょう。市役所の前にある。'},
+ {q:'海に面していない「海なし県」は、全国にいくつある？',a:['8県','5県','12県'],x:'全国に8県。関東では栃木・群馬・埼玉が海なし県。'},
+ {q:'大田原市にある、栃木県の水族館は？',a:['なかがわ水遊園','きぬがわ水族館','とちぎ海の森'],x:'「栃木県なかがわ水遊園」では、川や湖の魚に会える。'},
+ {q:'百目鬼（どうめき）を退治したと伝わる武将は？',a:['藤原秀郷','源頼朝','坂上田村麻呂'],x:'平安時代に藤原秀郷が退治した伝説。「百目鬼通り」の名の由来とされる。'},
+ {q:'宇都宮城をめぐる戦いがあった戦争は？',a:['戊辰戦争','関ヶ原の戦い','西南戦争'],x:'1868年の戊辰戦争で戦いがあり、城下の大半が焼けた。'},
+ {q:'毎年秋に開かれる「ジャパンカップ」は、何の大会？',a:['自転車ロードレース','マラソン','サッカー'],x:'世界のトップ選手が集まる自転車ロードレース。'},
+ {q:'二荒山神社は、下野国の何？',a:['一之宮','国分寺','城下町'],x:'下野国一之宮。宇都宮は門前町として発展した。'},
+ {q:'宇都宮駅の餃子像は、何でできている？',a:['大谷石','ブロンズ','木'],x:'大谷石でできている。高さ約2m。'},
+ {q:'戦後まもなく宇都宮で生まれたご当地ドリンクは？',a:['レモン牛乳','いちごミルク','抹茶ラテ'],x:'宇都宮の乳業メーカーが生んだ。製法は別のメーカーに受け継がれた。'},
+ {q:'「うつのみや花火大会」の運営の特徴は？',a:['市民ボランティアが運営','市役所だけで運営','企業1社が運営'],x:'市民ボランティアが運営する、全国でも珍しい花火大会。'},
+ {q:'宇都宮出身の、世界的なサックス奏者は？',a:['渡辺貞夫','坂本龍一','美空ひばり'],x:'宇都宮はジャズのまち。渡辺貞夫の出身地。'}
+];
+function dailyScr(){setMenu(true,'#ffd76a');const q=dqToday(),B=STAGES[q.st].b,bOpen=isSeen('b'+B),done=dqDone(),tried=dqTried()||done;
+  const en=q.set.map(id=>{const E=ZE.find(e=>e.id===id);const op=E&&isSeen(id);return `<span style="display:inline-flex;align-items:center;gap:6px;margin:3px;padding:4px 10px 4px 4px;border-radius:999px;background:rgba(255,255,255,.07);font-size:13px">${E?`<img src="img/${E.img}.webp" alt="" style="width:30px;height:30px;object-fit:contain;${op?'':'filter:brightness(0) opacity(.5)'}">`:''}${op?E.n:'？？？'}</span>`}).join('');
+  $('cd').innerHTML=`${head('デイリークエスト')}
+    <div class="mnote" style="opacity:.85">${q.k.replace(/-/g,'.')} のクエスト。毎日0時に内容が変わる。</div>
+    <div class="sec">出撃地と大妖</div>
+    <p style="margin:6px 2px">${STAGES[q.st].n}　／　大妖：${bOpen?BOSSN[B]:'？？？'}</p>
+    <div class="sec">今日の魔物</div><div style="margin:6px 0 10px">${en}</div>
+    <div class="sec">ルール</div>
+    <p style="margin:6px 2px;font-size:14px;line-height:1.7">挑戦できるのは1日1回。全${DQ_WAVES}ウェーブで、5ウェーブ目に大妖が出る。出撃の前に宇都宮クイズを1問出す。正解なら強化の抽選が5回、不正解なら1回。今の編成で出撃する。</p>
+    <div class="sec">報酬</div>
+    <p style="margin:6px 2px;font-size:14px;line-height:1.7">賽銭はふだんの1.5倍。今日はじめてクリアすると、さらに賽銭+${DQ_REWARD}。<br><b style="color:${done?'#8be29a':'#ffd76a'}">${done?'今日のクエストはクリア済み':tried?'今日のクエストは失敗…':'今日のクエスト：まだ挑戦していない'}</b></p>
+    <div style="text-align:center;margin-top:16px">${tried?'<button class="btn" disabled style="opacity:.5">今日は挑戦済み（また明日）</button>':'<button class="btn" id="dqgo">挑戦する</button>'}</div>`;
+  $('bk').addEventListener('click',menu);if($('dqgo'))$('dqgo').addEventListener('click',dqQuiz);$('ov').hidden=false;$('ov').scrollTop=0}
+function dqQuiz(){if(dqTried()||dqDone())return dailyScr();setMenu(true,'#ffd76a');const qa=store.get('rb_dqans',null);if(qa&&qa.k===dqKey())return dqQuizRes(qa.ok);const Q=DQZ[Math.floor(Math.random()*DQZ.length)],ord=[0,1,2].sort(()=>Math.random()-.5);
+  $('cd').innerHTML=`${head('宇都宮クイズ')}
+    <div class="mnote" style="opacity:.85">正解すると強化の抽選が5回、不正解だと1回。</div>
+    <p style="font-size:18px;font-weight:700;line-height:1.6;margin:14px 2px 16px">${Q.q}</p>
+    <div id="dqa">${ord.map(i=>`<button class="btn sub" data-i="${i}" style="display:block;width:100%;margin:8px 0;padding:0 16px">${Q.a[i]}</button>`).join('')}</div>
+    <div id="dqr"></div>`;
+  $('bk').addEventListener('click',dailyScr);
+  document.querySelectorAll('#dqa [data-i]').forEach(b=>b.addEventListener('click',()=>{const ok=b.dataset.i==='0',n=ok?5:1;store.set('rb_dqans',{k:dqKey(),ok:ok?1:0});
+    document.querySelectorAll('#dqa [data-i]').forEach(x=>{x.disabled=true;if(x.dataset.i==='0')x.style.outline='3px solid #8be29a';else if(x===b)x.style.outline='3px solid #ff6b6b'});
+    sfx(ok?'chime':'ng');
+    $('dqr').innerHTML=`<p style="font-size:22px;font-weight:800;margin:14px 0 4px;color:${ok?'#8be29a':'#ff8a80'}">${ok?'正解！':'不正解…'}</p><p style="font-size:14px;line-height:1.7;margin:0 2px 14px">${Q.x}</p><div style="text-align:center"><button class="btn" id="dqst">出撃（強化の抽選 ${n}回）</button></div>`;
+    $('dqst').addEventListener('click',()=>startDaily(n))}));
+  $('ov').hidden=false;$('ov').scrollTop=0}
+function dqQuizRes(ok){const n=ok?5:1;
+  $('cd').innerHTML=`${head('宇都宮クイズ')}<p style="font-size:22px;font-weight:800;margin:18px 0 6px;color:${ok?'#8be29a':'#ff8a80'}">今日のクイズ：${ok?'正解':'不正解'}</p><p style="font-size:14px;margin:0 2px 16px">クイズは1日1問。</p><div style="text-align:center"><button class="btn" id="dqst">出撃（強化の抽選 ${n}回）</button></div>`;
+  $('bk').addEventListener('click',dailyScr);$('dqst').addEventListener('click',()=>startDaily(n));$('ov').hidden=false}
+function startDaily(n){if(dqTried()||dqDone())return dailyScr();const q=dqToday();store.set('rb_dqtry',q.k);tTouch();dailyRun={k:q.k,st:q.st,set:q.set,picks:n};start()}
+function dqEnd(win){
+  bgmDuck(false);bgmPlay('menu');running=false;setMenu(false);$('bb').hidden=true;tutEnd();flushKills();$('cb').classList.remove('on','hot');
+  const killN=Object.values(S.rk).reduce((a,b)=>a+b,0),pw=S.wave,gain=pw*10+(S.bossN||0)*40+Math.floor(killN/10);merit+=gain;store.set('rb_merit',merit);
+  let sgain=Math.ceil((pw*6+(S.bossN||0)*30+Math.floor(killN/30))*DQ_SMUL);const first=win&&!dqDone();if(first){sgain+=DQ_REWARD;store.set('rb_dqday',dqKey())}
+  saisen+=sgain;store.set('rb_saisen',saisen);
+  $('cd').innerHTML=`<img class="goimg" src="${IMG(charK)}" alt="" style="border-color:${CHARS[charK].c}"><h1>${win?'デイリー達成':'デイリー失敗'}</h1><p>WAVE ${Math.min(S.wave,DQ_WAVES)} / ${DQ_WAVES}</p>${S.quit?'<p style="opacity:.7;font-size:13px">途中で退出した</p>':''}<p style="opacity:.8">最大 ${S.cmax} COMBO</p><div class="big">${S.score.toLocaleString()}</div><div class="gmr">戦功 +${gain}（奉納に使える：${merit.toLocaleString()}）</div><div class="gmr ss">賽銭 +${sgain}${first?'（クリア報酬 +'+DQ_REWARD+' を含む）':''}（雷神みくじに使える：${saisen.toLocaleString()}）</div><p style="opacity:.75;font-size:13px">デイリークエストは1日1回。また明日挑戦できる。</p><button class="btn" id="eq">ホームへ</button>`;
+  $('ov').hidden=false;$('eq').addEventListener('click',menu)}
+
+/* ---------- 全国宮守番付・ランキング戦（正規版） ---------- */
+const FB_CFG={apiKey:'AIzaSyDP1HG66KSH4UdDmtcIUfgjtpHHcpNqcUQ',authDomain:'miya-strike.firebaseapp.com',projectId:'miya-strike',storageBucket:'miya-strike.firebasestorage.app',messagingSenderId:'63474219993',appId:'1:63474219993:web:bf2ddcaa4268d907d6b7c8'}; /* Firebaseの設定値（公開されても問題ない値。守りはFirestoreのルール） */
+const FB_V='10.12.2',RK_COL='banzuke',RK_TOP=50;
+let rkWarRun=false,RKA=null,rkCache=null;
+const rkRec=()=>store.get('rb_rkrec',null),rkPend=()=>store.get('rb_rkpend',null);
+let rkName=store.get('rb_rkname','')||'';
+const rkRank=i=>i===0?'横綱':i<=2?'大関':i<=4?'関脇':i<=9?'小結':'前頭';
+/* 名前のNGワード（ひらがな・小文字にそろえてから、含まれていないかを見る） */
+const NGW=['しね','ころす','ころせ','ちんこ','ちんぽ','まんこ','せっくす','sex','fuck','shit','bitch','porn','ぽるの','きちがい','がいじ','かたわ','nigger','nigga','rape','れいぷ','ばいしゅん','どうてい','やりまん','くそやろう','うんえい','こうしき','かんりしゃ','admin','official'];
+function nameNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[\s・_\-ー]/g,'')}
+function nameCheck(n){n=String(n||'').normalize('NFKC').trim();
+  if(n.length<2||n.length>10)return '名前は2〜10文字にしてね';
+  if(!/^[ぁ-ゖァ-ヺー一-鿿々〆A-Za-z0-9]+$/.test(n))return 'ひらがな・カタカナ・漢字・英数字だけ使える';
+  if(/http|www/i.test(n))return 'URLのような名前は使えない';
+  const z=nameNorm(n);if(NGW.some(w=>z.indexOf(w)>=0))return 'その名前は使えない';return ''}
+/* Firebaseは番付を開くか送るときだけ読み込む（起動やプレイには影響しない） */
+async function rkApi(){if(RKA)return RKA;if(!FB_CFG)throw new Error('nocfg');if(navigator.onLine===false)throw new Error('offline');
+  const B='https://www.gstatic.com/firebasejs/'+FB_V+'/';
+  const [A,U,F]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+  const app=A.initializeApp(FB_CFG),auth=U.getAuth(app),db=F.getFirestore(app);
+  await new Promise(r=>{const un=U.onAuthStateChanged(auth,()=>{un();r()})});
+  if(!auth.currentUser)await U.signInAnonymously(auth);
+  const col=F.collection(db,RK_COL);
+  RKA={uid:()=>auth.currentUser&&auth.currentUser.uid,
+    linked:()=>!!(auth.currentUser&&auth.currentUser.providerData.some(q=>q.providerId==='google.com')),
+    async top(){const q=await F.getDocs(F.query(col,F.orderBy('score','desc'),F.limit(RK_TOP)));return q.docs.map(d=>Object.assign({id:d.id},d.data()))},
+    async rankOf(sc){const c=await F.getCountFromServer(F.query(col,F.where('score','>',sc)));return c.data().count+1},
+    async mine(){const d=await F.getDoc(F.doc(db,RK_COL,auth.currentUser.uid));return d.exists()?d.data():null},
+    async put(o){await F.setDoc(F.doc(db,RK_COL,auth.currentUser.uid),{name:o.name,score:o.score,wave:o.wave,ch:o.ch,at:F.serverTimestamp()})},
+    async google(){const pv=new U.GoogleAuthProvider();
+      try{await U.linkWithPopup(auth.currentUser,pv);return 'linked'}
+      catch(e){if(e&&e.code==='auth/credential-already-in-use'){const c=U.GoogleAuthProvider.credentialFromError(e);await U.signInWithCredential(auth,c);return 'switched'}
+        if(e&&e.code==='auth/provider-already-linked')return 'linked';throw e}}};
+  return RKA}
+/* 番付へ送る：自己ベストを更新したときだけ。送れなかったら控えておき、次に番付を開いたときか通信が戻ったときに送る */
+async function rkFlush(){const A=await rkApi();
+  {const r=rkRec();if(r&&r.score>0&&!rkPend()&&store.get('rb_rkuid','')!==A.uid())store.set('rb_rkpend',r)} /* 機種変更・引き継ぎのあと、新しい端末で登録し直す */
+  const p=rkPend();if(!p||!rkName)return 'skip';
+  const m=await A.mine();if(m&&m.score>=p.score&&m.name===rkName){store.set('rb_rkpend',null);store.set('rb_rkuid',A.uid());return 'old'}
+  await A.put({name:rkName,score:Math.max(p.score,m?m.score:0),wave:m&&m.score>p.score?m.wave:p.wave,ch:m&&m.score>p.score?m.ch:p.ch});
+  store.set('rb_rkpend',null);store.set('rb_rkuid',A.uid());rkCache=null;return 'ok'}
+function rkStart(){const n3=load.filter(k=>wR(k)===3).length;
+  if(n3>1){setMenu(true,'#c7a45c');$('cd').innerHTML=`${head('ランキング戦')}<p style="font-size:15px;line-height:1.8;margin:14px 2px">ランキング戦では、★3の武器は1つまでしか持っていけない。今の編成には★3が${n3}つ入っている。</p><div style="text-align:center"><button class="btn" id="rkeq">編成を変える</button></div>`;
+    $('bk').addEventListener('click',banzukeScr);$('rkeq').addEventListener('click',editScr);$('ov').hidden=false;return}
+  rkWarRun=true;start()}
+function rkAfter(){const sc=S.score,wv=S.wave,old=rkRec();let msg;
+  if(!old||sc>old.score){const r={score:sc,wave:wv,ch:charK};store.set('rb_rkrec',r);store.set('rb_rkpend',r);msg='ランキング戦 自己ベスト更新！'}
+  else msg='ランキング戦の自己ベスト '+old.score.toLocaleString();
+  const h=document.querySelector('#cd h1');if(!h)return;const d=document.createElement('div');d.className='gmr';d.id='rkst';h.insertAdjacentElement('afterend',d);
+  const st=$('st');if(st){const b=document.createElement('button');b.className='btn sub';b.id='rkbz';b.textContent='番付を見る';st.insertAdjacentElement('afterend',b);b.addEventListener('click',banzukeScr)}
+  const say=t=>{const e=$('rkst');if(e)e.textContent=msg+(t?'　'+t:'')};
+  if(!rkPend())return say('');
+  if(!FB_CFG)return say('（番付は準備中）');
+  if(!rkName)return say('番付に載せるには、番付の画面で名前を決めてね');
+  if(navigator.onLine===false)return say('通信できるときに番付へ送る');
+  say('番付に送っている…');rkFlush().then(r=>say(r==='ok'||r==='old'?'番付に送った！':'')).catch(()=>say('送れなかった。番付を開くと送り直す'))}
+function banzukeScr(){setMenu(true,'#c7a45c');const rec=rkRec();
+  $('cd').innerHTML=`${head('全国宮守番付')}
+    <div class="mnote" style="opacity:.85">ランキング戦のスコアで競う、全国の宮守の番付。上位50人が載る。</div>
+    <div style="text-align:center;margin:6px 0 14px"><button class="btn" id="rkgo">ランキング戦に挑む</button><p style="font-size:12px;opacity:.75;margin:6px 0 0">倒れるまで続く。撤退しても、その時点のスコアが載る。★3の武器は1つまで。</p></div>
+    <div class="sec">あなたの記録</div><div id="rkme" style="margin:6px 2px 12px;font-size:14px;line-height:1.7">${rec?'自己ベスト <b>'+rec.score.toLocaleString()+'</b>（WAVE '+rec.wave+'）':'まだ記録がない。ランキング戦に挑もう'}</div>
+    <div class="sec">番付（上位${RK_TOP}人）</div><div id="rkls" style="margin:6px 0 14px"><p style="opacity:.75">読み込み中…</p></div>
+    <div class="sec">番付に出す名前</div>
+    <div style="display:flex;gap:8px;margin:8px 0 4px"><input id="rknm" maxlength="10" value="${esc(rkName)}" placeholder="2〜10文字" style="flex:1;min-width:0;height:44px;padding:0 12px;font-size:16px;border-radius:8px;border:1px solid rgba(199,164,92,.6);background:rgba(0,0,0,.35);color:#fff"><button class="btn sub" id="rknb" style="margin:0;padding:0 16px;min-height:44px">決める</button></div>
+    <p id="rknm2" style="font-size:12px;opacity:.8;margin:2px 2px 14px">本名や、人が嫌がる言葉は使わないでね。不適切な名前は消すことがある。</p>
+    <div class="sec">機種変更しても番付を引き継ぐ</div>
+    <p style="font-size:13px;line-height:1.7;margin:6px 2px">Googleアカウントと連携しておくと、新しいスマホで同じアカウントを連携したとき、同じ番付の枠のまま続けられる（連携は自由）。</p>
+    <div id="rkgl" style="text-align:center"><button class="btn sub" id="rkgb" style="margin:4px 0">Googleで連携する</button></div><p id="rkgm" style="font-size:12px;margin:4px 2px"></p>`;
+  $('bk').addEventListener('click',menu);$('rkgo').addEventListener('click',rkStart);
+  $('rknb').addEventListener('click',()=>{const v=String($('rknm').value||'').normalize('NFKC').trim(),er=nameCheck(v);if(er){$('rknm2').textContent=er;$('rknm2').style.color='#ff8a80';return}
+    rkName=v;store.set('rb_rkname',v);const r=rkRec();if(r)store.set('rb_rkpend',r);rkCache=null;$('rknm2').style.color='';$('rknm2').textContent='名前を「'+v+'」にした';rkLoad()});
+  $('rkgb').addEventListener('click',async()=>{const m=$('rkgm');if(!FB_CFG){m.textContent='番付は準備中';return}if(navigator.onLine===false){m.textContent='通信できるときに連携できる';return}
+    m.textContent='連携しています…';try{const A=await rkApi(),r=await A.google();
+      if(r==='switched'){const mi=await A.mine();if(mi){const loc=rkRec();if(!loc||mi.score>=loc.score)store.set('rb_rkrec',{score:mi.score,wave:mi.wave,ch:CHARS[mi.ch]?mi.ch:'hayate'});if(!rkName&&!nameCheck(mi.name)){rkName=mi.name;store.set('rb_rkname',mi.name)}}store.set('rb_rkuid','');m.textContent='連携済みの番付に切り替えた'}
+      else m.textContent='Googleアカウントと連携した';rkCache=null;rkLoad()}
+    catch(e){m.textContent=(e&&/popup/.test(e.code||''))?'連携の画面を開けなかった。SafariやChromeでこのゲームを開いて試してね':'連携できなかった。もう一度試してね'}});
+  $('ov').hidden=false;$('ov').scrollTop=0;rkLoad()}
+async function rkLoad(){const ls=$('rkls');if(!ls)return;
+  if(!FB_CFG){ls.innerHTML='<p style="opacity:.8">番付は準備中。もうすぐ始まる。ランキング戦の自己ベストは、先に記録しておける。</p>';return}
+  if(navigator.onLine===false){ls.innerHTML='<p style="opacity:.8">番付は、通信できるときに見られる。</p>';return}
+  try{const A=await rkApi();await rkFlush().catch(()=>{});
+    if(!rkCache||Date.now()-rkCache.t>60000){const top=await A.top(),rec=rkRec(),me=top.findIndex(x=>x.id===A.uid());
+      rkCache={t:Date.now(),top,me,rank:me>=0?me+1:(rec&&store.get('rb_rkuid','')===A.uid()?await A.rankOf(rec.score):null),linked:A.linked()}}
+    const C=rkCache,rec=rkRec();
+    ls.innerHTML=C.top.length?`<ol style="list-style:none;margin:0;padding:0">${C.top.map((x,i)=>`<li style="display:flex;align-items:center;gap:8px;padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.08);${i===C.me?'background:rgba(199,164,92,.18);':''}"><span style="width:2.6em;font:700 12px var(--ff-serif);color:${i<5?'#ffd76a':'var(--oya)'}">${rkRank(i)}</span><span style="width:2.2em;text-align:right;font:700 15px var(--ff-num)">${i+1}</span>${CHARS[x.ch]?`<img src="img/c_${x.ch}.webp" alt="" style="width:26px;height:30px;object-fit:contain">`:''}<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.name||'宮守')}${i===C.me?'（あなた）':''}</span><span style="font:600 12px var(--ff-num);opacity:.75">W${esc(+x.wave||0)}</span><span style="font:700 15px var(--ff-num);min-width:5.5em;text-align:right">${esc((+x.score||0).toLocaleString())}</span></li>`).join('')}</ol>`:'<p style="opacity:.8">まだだれも載っていない。最初の横綱になろう</p>';
+    const me=$('rkme');if(me&&rec)me.innerHTML='自己ベスト <b>'+rec.score.toLocaleString()+'</b>（WAVE '+rec.wave+'）'+(C.rank?'　全国 <b>'+C.rank+'位</b>'+(C.rank<=RK_TOP?'（'+rkRank(C.rank-1)+'）':''):(rkName?'':'　<span style="color:#ffd76a">名前を決めると番付に載る</span>'));
+    const gb=$('rkgb');if(gb&&C.linked){gb.disabled=true;gb.textContent='Google連携済み'}}
+  catch(e){ls.innerHTML='<p style="opacity:.8">番付を読み込めなかった。通信を確かめて、もう一度開いてね。</p>'}}
+function gameOver(){if(S&&S.daily)return dqEnd(false);
   bgmDuck(false);bgmPlay('menu');
   running=false;setMenu(false);$('bb').hidden=true;tutEnd();flushKills();$('cb').classList.remove('on','hot');const nb=S.score>best;if(nb){best=S.score;store.set('rb_best',best)}
   $('bs').textContent='BEST '+best.toLocaleString();
@@ -2572,7 +2835,7 @@ function gameOver(){
   $('cd').innerHTML=`<img class="goimg" src="${IMG(charK)}" alt="" style="border-color:${CHARS[charK].c}"><h1>撤退</h1><p>WAVE ${S.wave} まで防衛した</p>${S.quit?'<p style="opacity:.7;font-size:13px">途中で退出した（ここまでの記録は保存済み）</p>':''}<p style="opacity:.8">最大 ${S.cmax} COMBO</p><div class="big">${S.score.toLocaleString()}</div><p>${nb?'自己ベスト更新！':'ベスト '+best.toLocaleString()}</p><div class="gmr">戦功 +${gain}（奉納に使える：${merit.toLocaleString()}）</div><div class="gmr ss">賽銭 +${sgain}（雷神みくじに使える：${saisen.toLocaleString()}）</div><div class="gtl"><div class="tk">今回の称号</div><div class="tn">${T0.n}${isNew?'<span class="nw">NEW</span>':''}</div><div class="td">${T0.d}</div>${TS.length>1?`<div class="sb">${TS.slice(1,3).map(t=>`<span>${t.n}</span>`).join('')}</div>`:''}</div><div class="shr"><button id="cpy">${svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}結果をコピー</button><a class="ln" id="lnk" href="https://line.me/R/share?text=${encodeURIComponent(stx)}" target="_blank" rel="noopener">${svg('<path d="M21 11c0-4.4-4-8-9-8s-9 3.6-9 8c0 4 3.2 7.3 7.6 7.9l-.6 2.6 3.6-2.5c4.3-.6 7.4-3.9 7.4-8z"/>')}LINEで送る</a></div><textarea class="shtx" id="shtx" readonly aria-label="シェア用の文章"></textarea>${chips()}${Object.keys(S.evo).length?`<p style="color:#ffd76a">進化：${Object.keys(S.evo).map(k=>EVO[k].n).join('・')}</p>`:''}<button class="btn" id="st">再出撃</button><button class="btn sub" id="eq">ホームへ</button><div id="rkb">${boardHTML()}</div>`;
   postScore(S.score,S.wave);
   $('shtx').value=stx;$('cpy').addEventListener('click',async()=>{const b=$('cpy');try{await navigator.clipboard.writeText(stx);b.lastChild.textContent='コピーした！'}catch(e){const ta=$('shtx');ta.classList.add('on');ta.focus();ta.select();b.lastChild.textContent='下の文章をコピーしてね'}});
-  $('ov').hidden=false;$('st').addEventListener('click',start);$('eq').addEventListener('click',menu);
+  $('ov').hidden=false;$('st').addEventListener('click',S.rkwar?rkStart:start);$('eq').addEventListener('click',menu);if(S.rkwar)rkAfter();
 }
 function start(){paused=false;initAudio();bgmDuck(false);bgmPlay('battle');setMenu(false);$('ov').hidden=true;$('tut').hidden=true;document.querySelectorAll('.tglow').forEach(b=>b.classList.remove('tglow'));newGame();running=true;last=performance.now()}
 renderSlots();menu();initNet();
