@@ -1,6 +1,6 @@
 // MIYA STRIKE Service Worker
 // 更新のたびに VERSION を1つ上げる。上げないと端末に古い版が残る。
-const VERSION = 'v14';
+const VERSION = 'v15';
 const CACHE = 'miyasuto-' + VERSION;
 const FONT_CACHE = 'miyasuto-fonts';
 const CORE = [
@@ -134,6 +134,12 @@ const CORE = [
   "img/ui_pill.webp",
   "img/ui_pill_on.webp",
   "img/ui_round.webp",
+  "img/c_honoka.webp",
+  "img/c_reiji.webp",
+  "img/honoka.webp",
+  "img/honoka_f.webp",
+  "img/reiji.webp",
+  "img/reiji_f.webp",
 ];
 
 self.addEventListener('install', e => {
