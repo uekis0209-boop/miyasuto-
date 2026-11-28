@@ -1,6 +1,6 @@
 // MIYA STRIKE Service Worker
 // 更新のたびに VERSION を1つ上げる。上げないと端末に古い版が残る。
-const VERSION = 'v13';
+const VERSION = 'v14';
 const CACHE = 'miyasuto-' + VERSION;
 const FONT_CACHE = 'miyasuto-fonts';
 const CORE = [
