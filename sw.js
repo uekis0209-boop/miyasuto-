@@ -1,8 +1,10 @@
 // MIYA STRIKE Service Worker
 // 更新のたびに VERSION を1つ上げる。上げないと端末に古い版が残る。
-const VERSION = 'v15';
+const VERSION = 'v17';
 const CACHE = 'miyasuto-' + VERSION;
 const FONT_CACHE = 'miyasuto-fonts';
+// BGM（assets/bgm/）は CORE に入れない。聴いた曲だけ、この別のキャッシュに保存する（版を上げても消さない）
+const BGM_CACHE = 'miyasuto-bgm-1';
 const CORE = [
   './',
   'index.html',
@@ -154,7 +156,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE && k !== FONT_CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k !== CACHE && k !== FONT_CACHE && k !== BGM_CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -186,6 +188,32 @@ self.addEventListener('fetch', e => {
         return r;
       } catch (_) {
         return (await caches.match('index.html')) || (await caches.match('./')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // BGM：キャッシュ優先。なければ取りに行って保存（ゲームは曲を丸ごと読むので、ふつうは Range なし）
+  if (url.pathname.indexOf('/assets/bgm/') >= 0) {
+    e.respondWith((async () => {
+      const c = await caches.open(BGM_CACHE);
+      const key = url.origin + url.pathname;
+      const hit = await c.match(key);
+      const range = req.headers.get('range');
+      if (hit && range) {
+        // Range つきで来たときは、保存した曲から切り出して 206 で返す（Safari 対策）
+        const buf = await hit.arrayBuffer(), m = /bytes=(\d*)-(\d*)/.exec(range) || [];
+        const st = m[1] ? +m[1] : 0, en = m[2] ? Math.min(+m[2], buf.byteLength - 1) : buf.byteLength - 1;
+        return new Response(buf.slice(st, en + 1), {status: 206, headers: {'Content-Type': 'audio/mpeg', 'Content-Range': `bytes ${st}-${en}/${buf.byteLength}`, 'Content-Length': String(en - st + 1), 'Accept-Ranges': 'bytes'}});
+      }
+      if (hit) return hit;
+      if (range) return fetch(req);
+      try {
+        const r = await fetch(key);
+        if (r && r.ok && r.status === 200) c.put(key, r.clone());
+        return r;
+      } catch (_) {
+        return Response.error();
       }
     })());
     return;
