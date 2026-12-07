@@ -1,6 +1,6 @@
 // MIYA STRIKE Service Worker
 // 更新のたびに VERSION を1つ上げる。上げないと端末に古い版が残る。
-const VERSION = 'v17';
+const VERSION = 'v19';
 const CACHE = 'miyasuto-' + VERSION;
 const FONT_CACHE = 'miyasuto-fonts';
 // BGM（assets/bgm/）は CORE に入れない。聴いた曲だけ、この別のキャッシュに保存する（版を上げても消さない）
@@ -32,6 +32,8 @@ const CORE = [
   "img/bg_sando.webp",
   "img/c_hayate.webp",
   "img/c_hayate_k.webp",
+  "img/c_hiyori_k.webp",
+  "img/c_homura_k.webp",
   "img/c_hijiri.webp",
   "img/c_hiyori.webp",
   "img/c_homura.webp",
@@ -77,10 +79,19 @@ const CORE = [
   "img/gw_mizudeppo.webp",
   "img/gw_oyaishi.webp",
   "img/gw_taiko.webp",
+  "img/gw_tetsunabe.webp",
+  "img/gw_kinuhou.webp",
+  "img/gw_kibuna.webp",
+  "img/gw_ichoogi.webp",
+  "img/gw_remongyu.webp",
   "img/hayate.webp",
   "img/hayate_f.webp",
   "img/hayate_k.webp",
   "img/hayate_kf.webp",
+  "img/hiyori_k.webp",
+  "img/hiyori_kf.webp",
+  "img/homura_k.webp",
+  "img/homura_kf.webp",
   "img/hijiri.webp",
   "img/hijiri_f.webp",
   "img/hiyori.webp",
